@@ -1,0 +1,152 @@
+/* IntelliJ Darcula-like Theme */
+.root {
+    -fx-background-color: #2B2B2B;
+    -fx-font-family: 'Consolas', 'Courier New', monospace;
+    -fx-font-size: 14px;
+    -fx-text-fill: #A9B7C6;
+}
+
+/* RichTextFX code area */
+.code-area {
+    -fx-background-color: #2B2B2B;
+    -fx-text-fill: #A9B7C6;
+}
+
+.code-area .caret {
+    -fx-stroke: #BBBBBB;
+}
+
+.code-area .selection {
+    -fx-fill: #214283;
+}
+
+/* Syntax Highlighting */
+.keyword {
+    -fx-fill: #CC7832;
+    -fx-font-weight: bold;
+}
+
+.string {
+    -fx-fill: #6A8759;
+}
+
+.comment {
+    -fx-fill: #808080;
+    -fx-font-style: italic;
+}
+
+.annotation {
+    -fx-fill: #BBB529;
+}
+
+.number {
+    -fx-fill: #6897BB;
+}
+
+.type {
+    -fx-fill: #A9B7C6;
+}
+
+.bracket {
+    -fx-fill: #A9B7C6;
+}
+
+.semicolon {
+    -fx-fill: #CC7832;
+}
+
+.paren {
+    -fx-fill: #A9B7C6;
+}
+
+.method {
+    -fx-fill: #FFC66D;
+}
+
+/* Markdown Highlighting */
+.md-heading {
+    -fx-fill: #FFC66D;
+    -fx-font-weight: bold;
+}
+
+.md-bold {
+    -fx-fill: #A9B7C6;
+    -fx-font-weight: bold;
+}
+
+.md-italic {
+    -fx-fill: #A9B7C6;
+    -fx-font-style: italic;
+}
+
+.md-code {
+    -fx-fill: #6A8759;
+}
+
+.md-link {
+    -fx-fill: #6897BB;
+}
+
+.md-list {
+    -fx-fill: #CC7832;
+}
+
+/* Line numbers */
+.paragraph-box .lineno {
+    -fx-text-fill: #606366;
+    -fx-background-color: #313335;
+    -fx-padding: 0 5 0 5;
+    -fx-font-family: 'Consolas', 'Courier New', monospace;
+    -fx-font-size: 12px;
+}
+
+.paragraph-box {
+    -fx-background-color: transparent;
+}
+
+/* Bookmark line styling */
+.bookmark-line {
+    -fx-border-color: transparent transparent transparent #FFEB3B;
+    -fx-border-width: 0 0 0 3px;
+    -fx-background-color: rgba(255, 235, 59, 0.1);
+}
+
+/* Status Bar */
+.status-bar {
+    -fx-background-color: #3C3F41;
+    -fx-border-color: #242627 transparent transparent transparent;
+    -fx-border-width: 1px;
+    -fx-padding: 3 10;
+}
+
+.status-bar .label {
+    -fx-text-fill: #BBBBBB;
+    -fx-font-family: 'Segoe UI', sans-serif;
+    -fx-font-size: 12px;
+}
+
+/* Autocomplete Popup */
+.autocomplete-popup {
+    -fx-background-color: #3C3F41;
+    -fx-border-color: #555555;
+    -fx-border-width: 1px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.5), 10, 0, 0, 5);
+}
+
+.autocomplete-popup .list-view {
+    -fx-background-color: transparent;
+    -fx-control-inner-background: #3C3F41;
+}
+
+.autocomplete-popup .list-cell {
+    -fx-text-fill: #A9B7C6;
+    -fx-padding: 4 8;
+    -fx-font-family: 'Consolas', 'Courier New', monospace;
+    -fx-font-size: 13px;
+}
+
+.autocomplete-popup .list-cell:filled:selected,
+.autocomplete-popup .list-cell:filled:hover {
+    -fx-background-color: #2F65CA;
+    -fx-text-fill: white;
+}

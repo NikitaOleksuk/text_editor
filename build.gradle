@@ -1,19 +1,55 @@
 plugins {
     id 'java'
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
 }
 
-group = 'Project'
+group = 'com.editor'
 version = '1.0-SNAPSHOT'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
 
 repositories {
     mavenCentral()
 }
 
+javafx {
+    version = '21.0.2'
+    modules = ['javafx.controls', 'javafx.fxml']
+}
+
 dependencies {
+    // RichTextFX — CodeArea з підсвічуванням синтаксису
+    implementation 'org.fxmisc.richtext:richtextfx:0.11.3'
+
+    // juniversalchardet — автовизначення кодування файлів
+    implementation 'com.github.albfernandez:juniversalchardet:2.5.0'
+
+    // Тести
     testImplementation platform('org.junit:junit-bom:5.10.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
 }
 
+application {
+    mainClass = 'com.editor.App'
+}
+
+run {
+    jvmArgs = [
+        '--add-opens', 'javafx.controls/javafx.scene.control.skin=ALL-UNNAMED',
+        '--add-exports', 'javafx.graphics/com.sun.javafx.util=ALL-UNNAMED',
+        '--add-exports', 'javafx.base/com.sun.javafx.event=ALL-UNNAMED'
+    ]
+}
+
 test {
     useJUnitPlatform()
+}
+
+// Налаштування кодування для компіляції
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
