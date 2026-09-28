@@ -5,9 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.ListIterator;
 
-/**
- * Команда для виконання макросу (послідовності команд).
- */
+
 public class MacroCommand implements Command {
     private final List<Command> commands = new ArrayList<>();
     private final String name;

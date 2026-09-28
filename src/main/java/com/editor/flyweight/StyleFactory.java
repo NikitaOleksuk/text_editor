@@ -3,9 +3,7 @@ package com.editor.flyweight;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Flyweight factory for managing and caching TextStyle instances.
- */
+
 public enum StyleFactory {
     INSTANCE;
 

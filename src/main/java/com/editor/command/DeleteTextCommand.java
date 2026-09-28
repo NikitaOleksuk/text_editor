@@ -2,11 +2,7 @@ package com.editor.command;
 
 import com.editor.model.Document;
 
-/**
- * Команда для видалення тексту.
- * 
- * Executes text deletion and stores the deleted text to allow for undo operation.
- */
+
 public class DeleteTextCommand implements Command {
     private final Document document;
     private final int offset;

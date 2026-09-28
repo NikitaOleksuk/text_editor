@@ -2,11 +2,7 @@ package com.editor.command;
 
 import com.editor.model.Document;
 
-/**
- * Команда для вставки тексту.
- * 
- * Supports executing and undoing text insertion in a document.
- */
+
 public class InsertTextCommand implements Command {
     private final Document document;
     private final int offset;

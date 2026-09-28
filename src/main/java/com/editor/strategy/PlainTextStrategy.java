@@ -5,11 +5,7 @@ import org.fxmisc.richtext.model.StyleSpansBuilder;
 import java.util.Collection;
 import java.util.Collections;
 
-/**
- * Strategy for plain text without highlighting.
- *
- * Стратегія для звичайного тексту без підсвічування.
- */
+
 public class PlainTextStrategy implements SyntaxHighlightStrategy {
 
     @Override

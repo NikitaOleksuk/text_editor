@@ -9,9 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/**
- * Concrete implementation of FileOpenOperation.
- */
+
 public class DefaultFileOpenOperation extends FileOpenOperation {
 
     private final EncodingService encodingService;

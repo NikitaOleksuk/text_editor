@@ -2,9 +2,6 @@ package com.editor.command;
 
 import com.editor.model.Document;
 
-/**
- * Команда для додавання закладки.
- */
 public class AddBookmarkCommand implements Command {
     private final Document document;
     private final int line;

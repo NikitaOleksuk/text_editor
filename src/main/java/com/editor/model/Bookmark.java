@@ -2,11 +2,7 @@ package com.editor.model;
 
 import java.util.Objects;
 
-/**
- * Represents a bookmark in the document.
- * 
- * Представляє закладку в документі.
- */
+
 public class Bookmark implements Comparable<Bookmark> {
     private final int lineNumber;
     private final String label;

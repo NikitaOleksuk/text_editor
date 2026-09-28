@@ -2,10 +2,7 @@ package com.editor.flyweight;
 
 import java.util.Objects;
 
-/**
- * Flyweight object representing a shared text style.
- * Immutable to ensure safe sharing across the editor.
- */
+
 public final class TextStyle {
     private final String cssClass;
     private final String color;

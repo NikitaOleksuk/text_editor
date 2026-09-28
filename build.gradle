@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'application'
     id 'org.openjfx.javafxplugin' version '0.1.0'
+    id 'com.github.johnrengelman.shadow' version '8.1.1'
 }
 
 group = 'com.editor'
@@ -47,6 +48,86 @@ run {
 
 test {
     useJUnitPlatform()
+}
+
+// === FAT JAR через Shadow ===
+shadowJar {
+    archiveBaseName.set('TextEditorPro')
+    archiveClassifier.set('')
+    archiveVersion.set('1.0')
+    manifest {
+        // ВАЖЛИВО: Launcher НЕ extends Application — обходить перевірку JavaFX modulepath
+        attributes 'Main-Class': 'com.editor.Launcher'
+    }
+    mergeServiceFiles()
+}
+
+// === jpackage — нативний .exe інсталятор ===
+def jpackageExe = "${System.getProperty('java.home')}/bin/jpackage"
+def jpackageDir = layout.buildDirectory.dir('jpackage').get().asFile
+def shadowJarFile = layout.buildDirectory.file("libs/TextEditorPro-1.0.jar").get().asFile
+
+tasks.register('jpackageTask') {
+    group = 'distribution'
+    description = 'Створює нативний інсталятор .exe за допомогою jpackage'
+
+    dependsOn shadowJar
+
+    doLast {
+        jpackageDir.deleteDir()
+        jpackageDir.mkdirs()
+
+        exec {
+            commandLine(
+                jpackageExe.toString(),
+                '--input',           shadowJarFile.parent,
+                '--main-jar',        shadowJarFile.name,
+                '--main-class',      'com.editor.Launcher',
+                '--name',            'TextEditorPro',
+                '--app-version',     '1.0',
+                '--vendor',          'MyUniversity',
+                '--description',     'Advanced JavaFX Text Editor',
+                '--dest',            jpackageDir.absolutePath,
+                '--type',            'exe',           // або 'msi' для MSI
+                '--win-dir-chooser',
+                '--win-menu',
+                '--win-shortcut',
+                '--java-options',    '--add-opens=javafx.controls/javafx.scene.control.skin=ALL-UNNAMED',
+                '--java-options',    '--add-exports=javafx.graphics/com.sun.javafx.util=ALL-UNNAMED'
+            )
+        }
+        println "✅ Інсталятор створено: ${jpackageDir.absolutePath}"
+    }
+}
+
+// === Runtime image (без інсталятора, просто папка) ===
+tasks.register('jpackagePortable') {
+    group = 'distribution'
+    description = 'Створює portable-версію (папка з exe + JRE)'
+
+    dependsOn shadowJar
+
+    doLast {
+        def portableDir = layout.buildDirectory.dir('portable').get().asFile
+        portableDir.deleteDir()
+        portableDir.mkdirs()
+
+        exec {
+            commandLine(
+                jpackageExe.toString(),
+                '--input',           shadowJarFile.parent,
+                '--main-jar',        shadowJarFile.name,
+                '--main-class',      'com.editor.Launcher',
+                '--name',            'TextEditorPro',
+                '--app-version',     '1.0',
+                '--dest',            portableDir.absolutePath,
+                '--type',            'app-image',    // просто папка, без інсталятора
+                '--java-options',    '--add-opens=javafx.controls/javafx.scene.control.skin=ALL-UNNAMED',
+                '--java-options',    '--add-exports=javafx.graphics/com.sun.javafx.util=ALL-UNNAMED'
+            )
+        }
+        println "✅ Portable-версія: ${portableDir.absolutePath}\\TextEditorPro\\TextEditorPro.exe"
+    }
 }
 
 // Налаштування кодування для компіляції

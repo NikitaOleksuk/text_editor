@@ -7,11 +7,7 @@ import java.util.Collections;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Strategy for Markdown syntax highlighting using regex patterns.
- *
- * Стратегія підсвічування синтаксису для мови Markdown за допомогою регулярних виразів.
- */
+
 public class MarkdownSyntaxStrategy implements SyntaxHighlightStrategy {
 
     private static final String HEADING_PATTERN = "(?m)^#{1,6}\\s+.*$";

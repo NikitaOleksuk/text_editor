@@ -1,4 +1,4 @@
-/* IntelliJ Darcula-like Theme */
+
 .root {
     -fx-background-color: #2B2B2B;
     -fx-font-family: 'Consolas', 'Courier New', monospace;
@@ -6,7 +6,7 @@
     -fx-text-fill: #A9B7C6;
 }
 
-/* RichTextFX code area */
+
 .code-area {
     -fx-background-color: #2B2B2B;
     -fx-text-fill: #A9B7C6;
@@ -20,7 +20,7 @@
     -fx-fill: #214283;
 }
 
-/* Syntax Highlighting */
+
 .keyword {
     -fx-fill: #CC7832;
     -fx-font-weight: bold;
@@ -63,7 +63,7 @@
     -fx-fill: #FFC66D;
 }
 
-/* Markdown Highlighting */
+
 .md-heading {
     -fx-fill: #FFC66D;
     -fx-font-weight: bold;
@@ -91,7 +91,7 @@
     -fx-fill: #CC7832;
 }
 
-/* Line numbers */
+
 .paragraph-box .lineno {
     -fx-text-fill: #606366;
     -fx-background-color: #313335;
@@ -104,14 +104,14 @@
     -fx-background-color: transparent;
 }
 
-/* Bookmark line styling */
+
 .bookmark-line {
     -fx-border-color: transparent transparent transparent #FFEB3B;
     -fx-border-width: 0 0 0 3px;
     -fx-background-color: rgba(255, 235, 59, 0.1);
 }
 
-/* Status Bar */
+
 .status-bar {
     -fx-background-color: #3C3F41;
     -fx-border-color: #242627 transparent transparent transparent;
@@ -125,7 +125,7 @@
     -fx-font-size: 12px;
 }
 
-/* Autocomplete Popup */
+
 .autocomplete-popup {
     -fx-background-color: #3C3F41;
     -fx-border-color: #555555;

@@ -7,11 +7,6 @@ import java.util.Collections;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Strategy for Java syntax highlighting using regex patterns.
- *
- * Стратегія підсвічування синтаксису для мови Java за допомогою регулярних виразів.
- */
 public class JavaSyntaxStrategy implements SyntaxHighlightStrategy {
 
     private static final String[] KEYWORDS = new String[] {

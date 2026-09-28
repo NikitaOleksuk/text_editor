@@ -1,10 +1,6 @@
 package com.editor.strategy;
 
-/**
- * Encoding detection using Byte Order Mark (BOM).
- *
- * Визначення кодування за допомогою маркера послідовності байтів (BOM).
- */
+
 public class BomDetectionStrategy implements EncodingDetectionStrategy {
 
     @Override

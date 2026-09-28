@@ -7,9 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/**
- * Concrete implementation of FileSaveOperation.
- */
+
 public class DefaultFileSaveOperation extends FileSaveOperation {
 
     @Override

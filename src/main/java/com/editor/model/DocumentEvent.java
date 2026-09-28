@@ -1,12 +1,6 @@
 package com.editor.model;
 
-/**
- * Represents an event that occurred in the document.
- * Includes information about the type of change, offset, length, and text involved.
- * 
- * Представляє подію, що відбулася в документі.
- * Включає інформацію про тип зміни, зміщення, довжину та залучений текст.
- */
+
 public class DocumentEvent {
 
     public enum EventType {

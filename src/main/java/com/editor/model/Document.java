@@ -7,11 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * The core document model containing text content and managing state.
- * 
- * Основна модель документа, що містить текстовий вміст та керує станом.
- */
+
 public class Document implements DocumentSubject {
     private StringBuilder content;
     private String filePath;

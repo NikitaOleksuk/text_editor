@@ -2,9 +2,7 @@ package com.editor.command;
 
 import com.editor.model.Document;
 
-/**
- * Команда для видалення закладки.
- */
+
 public class RemoveBookmarkCommand implements Command {
     private final Document document;
     private final int line;

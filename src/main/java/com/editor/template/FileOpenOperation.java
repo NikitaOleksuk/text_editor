@@ -2,13 +2,10 @@ package com.editor.template;
 
 import com.editor.model.Document;
 
-/**
- * Template Method pattern: abstract pipeline for opening files.
- * Pipeline: validate -> readBytes -> detectEncoding -> decode -> initializeModel
- */
+
 public abstract class FileOpenOperation {
 
-    // Template method - final, defines the algorithm skeleton
+
     public final Document openFile(String filePath) throws Exception {
         validate(filePath);
         byte[] rawBytes = readBytes(filePath);

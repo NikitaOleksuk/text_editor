@@ -12,14 +12,12 @@ import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
-/**
- * Головний клас програми Text Editor Pro.
- */
+
 public class App extends Application {
 
     @Override
     public void start(Stage primaryStage) {
-        // Ініціалізація сервісів (SOA)
+
         Document document = new Document();
         CommandHistory commandHistory = new CommandHistory();
         EncodingService encodingService = new EncodingService();
@@ -28,7 +26,7 @@ public class App extends Application {
         SnippetService snippetService = new SnippetService();
         MacroService macroService = new MacroService();
 
-        // Створення головного вигляду
+
         MainView mainView = new MainView(
                 primaryStage,
                 document,
@@ -41,7 +39,7 @@ public class App extends Application {
 
         Scene scene = new Scene(mainView, 1200, 800);
         
-        // Завантаження таблиці стилів
+
         String css = getClass().getResource("/styles/editor.css") != null 
                 ? getClass().getResource("/styles/editor.css").toExternalForm() 
                 : null;

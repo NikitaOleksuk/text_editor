@@ -3,11 +3,7 @@ package com.editor.command;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/**
- * Історія команд для підтримки Undo/Redo.
- * 
- * Manages undo and redo stacks with a maximum history size.
- */
+
 public class CommandHistory {
     private static final int MAX_HISTORY_SIZE = 100;
     

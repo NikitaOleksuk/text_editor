@@ -2,11 +2,7 @@ package com.editor.command;
 
 import com.editor.model.Document;
 
-/**
- * Команда для заміни тексту.
- * 
- * Executes text replacement and stores the original text for the undo operation.
- */
+
 public class ReplaceTextCommand implements Command {
     private final Document document;
     private final int offset;

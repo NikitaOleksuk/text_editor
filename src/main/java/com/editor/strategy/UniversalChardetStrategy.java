@@ -2,11 +2,7 @@ package com.editor.strategy;
 
 import org.mozilla.universalchardet.UniversalDetector;
 
-/**
- * Encoding detection using UniversalChardet library.
- *
- * Визначення кодування за допомогою бібліотеки UniversalChardet.
- */
+
 public class UniversalChardetStrategy implements EncodingDetectionStrategy {
 
     @Override
