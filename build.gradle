@@ -23,13 +23,10 @@ javafx {
 }
 
 dependencies {
-    // RichTextFX — CodeArea з підсвічуванням синтаксису
     implementation 'org.fxmisc.richtext:richtextfx:0.11.3'
-
-    // juniversalchardet — автовизначення кодування файлів
     implementation 'com.github.albfernandez:juniversalchardet:2.5.0'
-
-    // Тести
+    // SQLite — БД для збереження макросів, закладок, налаштувань
+    implementation 'org.xerial:sqlite-jdbc:3.45.3.0'
     testImplementation platform('org.junit:junit-bom:5.10.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
 }

@@ -24,6 +24,9 @@ public class InsertTextCommand implements Command {
         document.deleteText(offset, text.length());
     }
 
+    public int getOffset()  { return offset; }
+    public String getText() { return text; }
+
     @Override
     public String getDescription() {
         return "Insert text at offset " + offset;

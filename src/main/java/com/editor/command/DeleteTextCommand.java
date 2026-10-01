@@ -28,6 +28,9 @@ public class DeleteTextCommand implements Command {
         }
     }
 
+    public int getOffset()       { return offset; }
+    public String getSavedText() { return savedText; }
+
     @Override
     public String getDescription() {
         return "Delete " + length + " characters at offset " + offset;

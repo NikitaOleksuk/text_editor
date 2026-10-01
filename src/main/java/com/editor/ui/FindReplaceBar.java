@@ -13,9 +13,7 @@ import java.util.regex.Matcher;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Bar for Find and Replace functionality.
- */
+
 public class FindReplaceBar extends HBox {
 
     private final TextField searchField;

@@ -22,6 +22,8 @@ public class MacroCommand implements Command {
         return Collections.unmodifiableList(commands);
     }
 
+    public String getName() { return name; }
+
     @Override
     public void execute() {
         for (Command cmd : commands) {

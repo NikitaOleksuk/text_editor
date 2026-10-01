@@ -3,6 +3,7 @@ package com.editor.ui;
 import com.editor.command.CommandHistory;
 import com.editor.command.InsertTextCommand;
 import com.editor.command.DeleteTextCommand;
+import com.editor.db.DatabaseService;
 import com.editor.model.Bookmark;
 import com.editor.model.Document;
 import com.editor.model.DocumentEvent;
@@ -13,24 +14,26 @@ import com.editor.service.SnippetService;
 import com.editor.service.SyntaxService;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
+import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.LineNumberFactory;
 import org.fxmisc.richtext.model.StyleSpans;
+
 import java.io.File;
 import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Головне вікно редактора (MainView).
- * Implements DocumentObserver (Observer pattern) для реакції на зміни моделі.
+ * Головне вікно редактора.
+ * Мова інтерфейсу: українська.
+ * Підтримує вибір теми (темна / світла).
  */
 public class MainView extends BorderPane implements DocumentObserver {
 
@@ -41,6 +44,7 @@ public class MainView extends BorderPane implements DocumentObserver {
     private final SyntaxService syntaxService;
     private final SnippetService snippetService;
     private final MacroService macroService;
+    private final DatabaseService dbService;
 
     private final CodeArea codeArea;
     private final StatusBar statusBar;
@@ -49,15 +53,16 @@ public class MainView extends BorderPane implements DocumentObserver {
     private final AutocompletePopup autocompletePopup;
     private final SplitPane splitPane;
 
-    private String currentFileName = "Untitled";
+    private String currentFileName = "Без назви";
     private String currentEncoding = "UTF-8";
     private double currentFontSize = 14.0;
-    
     private boolean isProgrammaticChange = false;
+    private boolean isDarkTheme = true;
 
     public MainView(Stage stage, Document documentModel, CommandHistory commandHistory,
                     FileService fileService, SyntaxService syntaxService,
-                    SnippetService snippetService, MacroService macroService) {
+                    SnippetService snippetService, MacroService macroService,
+                    DatabaseService dbService) {
         this.stage = stage;
         this.documentModel = documentModel;
         this.commandHistory = commandHistory;
@@ -65,31 +70,29 @@ public class MainView extends BorderPane implements DocumentObserver {
         this.syntaxService = syntaxService;
         this.snippetService = snippetService;
         this.macroService = macroService;
+        this.dbService = dbService;
 
-        // Initialize UI components
         codeArea = new CodeArea();
         codeArea.setParagraphGraphicFactory(LineNumberFactory.get(codeArea));
-        
+        codeArea.setStyle("-fx-font-size: 14px;");
+
         statusBar = new StatusBar();
         bookmarkPanel = new BookmarkPanel(documentModel, codeArea);
         findReplaceBar = new FindReplaceBar(codeArea);
         findReplaceBar.setVisible(false);
         autocompletePopup = new AutocompletePopup(codeArea);
-        
+
         splitPane = new SplitPane();
         VirtualizedScrollPane<CodeArea> scrollPane = new VirtualizedScrollPane<>(codeArea);
         splitPane.getItems().addAll(bookmarkPanel, scrollPane);
-        splitPane.setDividerPositions(0.2);
-        
-        // Setup top area (Menu, Toolbar, FindReplaceBar)
-        VBox topBox = new VBox();
-        topBox.getChildren().addAll(createMenuBar(), createToolBar(), findReplaceBar);
+        splitPane.setDividerPositions(0.22);
+
+        VBox topBox = new VBox(createMenuBar(), createToolBar(), findReplaceBar);
 
         this.setTop(topBox);
         this.setCenter(splitPane);
         this.setBottom(statusBar);
 
-        // Register as observer
         documentModel.addObserver(this);
         documentModel.addObserver(statusBar);
 
@@ -98,25 +101,22 @@ public class MainView extends BorderPane implements DocumentObserver {
         updateStatusBar();
     }
 
+    // ─── CodeArea setup ───────────────────────────────────────────────────────
+
     private void setupCodeArea() {
-        // Syntax Highlighting (Strategy pattern applied here)
         codeArea.multiPlainChanges()
-                .successionEnds(Duration.ofMillis(100))
+                .successionEnds(Duration.ofMillis(150))
                 .subscribe(ignore -> applyHighlighting());
 
-        // Text Changes — sync with Document model
         codeArea.plainTextChanges().subscribe(change -> {
             if (isProgrammaticChange) return;
-
             String inserted = change.getInserted();
-            String removed = change.getRemoved();
+            String removed  = change.getRemoved();
             int pos = change.getPosition();
 
             if (!removed.isEmpty()) {
-                // Record as command for undo/redo (Command pattern)
                 DeleteTextCommand cmd = new DeleteTextCommand(documentModel, pos, removed.length());
                 commandHistory.executeCommand(cmd);
-                // Also record for macro (Command pattern - macro recording)
                 macroService.recordCommand(cmd);
             }
             if (!inserted.isEmpty()) {
@@ -124,14 +124,11 @@ public class MainView extends BorderPane implements DocumentObserver {
                 commandHistory.executeCommand(cmd);
                 macroService.recordCommand(cmd);
             }
-            
             updateStatusBar();
         });
 
-        // Caret changes
-        codeArea.caretPositionProperty().addListener((obs, old, val) -> updateStatusBar());
+        codeArea.caretPositionProperty().addListener((obs, o, v) -> updateStatusBar());
 
-        // Key handlers
         codeArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.TAB && !event.isShiftDown() && !event.isControlDown()) {
                 handleTabKey(event);
@@ -146,27 +143,19 @@ public class MainView extends BorderPane implements DocumentObserver {
         String text = codeArea.getText();
         if (!text.isEmpty()) {
             StyleSpans<Collection<String>> spans = syntaxService.highlight(text, currentFileName);
-            if (spans != null) {
-                codeArea.setStyleSpans(0, spans);
-            }
+            if (spans != null) codeArea.setStyleSpans(0, spans);
         }
     }
 
     private void handleTabKey(KeyEvent event) {
         int caret = codeArea.getCaretPosition();
         String text = codeArea.getText();
-        
-        // Find word before caret (snippet abbreviation)
         int start = caret - 1;
-        while (start >= 0 && Character.isLetterOrDigit(text.charAt(start))) {
-            start--;
-        }
+        while (start >= 0 && Character.isLetterOrDigit(text.charAt(start))) start--;
         start++;
-        
         if (start < caret) {
             String word = text.substring(start, caret);
             String snippet = snippetService.expandSnippet(word);
-            
             if (snippet != null) {
                 event.consume();
                 int finalStart = start;
@@ -175,16 +164,12 @@ public class MainView extends BorderPane implements DocumentObserver {
                     int endPos = snippet.indexOf("$END$");
                     String expanded = snippet.replace("$END$", "");
                     codeArea.replaceText(finalStart, caret, expanded);
-                    if (endPos >= 0) {
-                        codeArea.moveTo(finalStart + endPos);
-                    }
+                    if (endPos >= 0) codeArea.moveTo(finalStart + endPos);
                     isProgrammaticChange = false;
                 });
                 return;
             }
         }
-        
-        // No snippet match — insert regular tab (4 spaces)
         event.consume();
         codeArea.insertText(codeArea.getCaretPosition(), "    ");
     }
@@ -193,193 +178,363 @@ public class MainView extends BorderPane implements DocumentObserver {
         int caret = codeArea.getCaretPosition();
         String text = codeArea.getText();
         int start = caret - 1;
-        while (start >= 0 && Character.isLetterOrDigit(text.charAt(start))) {
-            start--;
-        }
+        while (start >= 0 && Character.isLetterOrDigit(text.charAt(start))) start--;
         start++;
-        
         String prefix = start < caret ? text.substring(start, caret) : "";
         if (prefix.length() >= 2) {
-            // Collect suggestions: snippets + document words
-            List<String> suggestions = new ArrayList<>();
-            suggestions.addAll(snippetService.getMatchingSnippets(prefix));
-            
-            // Document words
+            List<String> suggestions = new ArrayList<>(snippetService.getMatchingSnippets(prefix));
             Set<String> words = new HashSet<>(Arrays.asList(text.split("\\W+")));
-            words.stream()
-                .filter(w -> w.startsWith(prefix) && !w.equals(prefix) && w.length() > 2)
-                .sorted()
-                .limit(15)
-                .forEach(suggestions::add);
-            
+            words.stream().filter(w -> w.startsWith(prefix) && !w.equals(prefix) && w.length() > 2)
+                    .sorted().limit(15).forEach(suggestions::add);
             if (!suggestions.isEmpty()) {
                 Optional<Bounds> bounds = codeArea.getCaretBounds();
                 int finalStart = start;
-                bounds.ifPresent(b -> 
-                    autocompletePopup.showSuggestions(suggestions, prefix, finalStart, b.getMaxX(), b.getMaxY())
-                );
+                bounds.ifPresent(b ->
+                        autocompletePopup.showSuggestions(suggestions, prefix, finalStart, b.getMaxX(), b.getMaxY()));
             }
         }
     }
+
+    // ─── Menu bar ─────────────────────────────────────────────────────────────
 
     private MenuBar createMenuBar() {
         MenuBar menuBar = new MenuBar();
 
-        // === File Menu ===
-        Menu fileMenu = new Menu("File");
-        MenuItem newFile = createMenuItem("New", new KeyCodeCombination(KeyCode.N, KeyCombination.CONTROL_DOWN), this::newFile);
-        MenuItem openFile = createMenuItem("Open...", new KeyCodeCombination(KeyCode.O, KeyCombination.CONTROL_DOWN), this::openFile);
-        MenuItem saveFile = createMenuItem("Save", new KeyCodeCombination(KeyCode.S, KeyCombination.CONTROL_DOWN), this::saveFile);
-        MenuItem saveAs = createMenuItem("Save As...", new KeyCodeCombination(KeyCode.S, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN), this::saveAsFile);
-        MenuItem exit = new MenuItem("Exit");
-        exit.setOnAction(e -> Platform.exit());
+        // === ФАЙЛ ===
+        Menu fileMenu = new Menu("📁 Файл");
+        MenuItem newFile  = mkItem("Новий файл",       "Ctrl+N", this::newFile);
+        MenuItem openFile = mkItem("Відкрити...",       "Ctrl+O", this::openFile);
+        MenuItem saveFile = mkItem("Зберегти",          "Ctrl+S", this::saveFile);
+        MenuItem saveAs   = mkItem("Зберегти як...",    "Ctrl+Shift+S", this::saveAsFile);
+        MenuItem exit     = new MenuItem("Вийти");
+        exit.setOnAction(e -> {
+            if (confirmExit()) Platform.exit();
+        });
         fileMenu.getItems().addAll(newFile, openFile, saveFile, saveAs, new SeparatorMenuItem(), exit);
 
-        // === Edit Menu ===
-        Menu editMenu = new Menu("Edit");
-        MenuItem undo = createMenuItem("Undo", new KeyCodeCombination(KeyCode.Z, KeyCombination.CONTROL_DOWN), () -> {
-            commandHistory.undo();
-            syncCodeArea();
-        });
-        MenuItem redo = createMenuItem("Redo", new KeyCodeCombination(KeyCode.Y, KeyCombination.CONTROL_DOWN), () -> {
-            commandHistory.redo();
-            syncCodeArea();
-        });
-        MenuItem cut = createMenuItem("Cut", new KeyCodeCombination(KeyCode.X, KeyCombination.CONTROL_DOWN), codeArea::cut);
-        MenuItem copy = createMenuItem("Copy", new KeyCodeCombination(KeyCode.C, KeyCombination.CONTROL_DOWN), codeArea::copy);
-        MenuItem paste = createMenuItem("Paste", new KeyCodeCombination(KeyCode.V, KeyCombination.CONTROL_DOWN), codeArea::paste);
-        MenuItem selectAll = createMenuItem("Select All", new KeyCodeCombination(KeyCode.A, KeyCombination.CONTROL_DOWN), codeArea::selectAll);
-        MenuItem find = createMenuItem("Find & Replace", new KeyCodeCombination(KeyCode.F, KeyCombination.CONTROL_DOWN), () -> {
+        // === ПРАВКА ===
+        Menu editMenu = new Menu("✏ Правка");
+        MenuItem undo  = mkItem("Скасувати",    "Ctrl+Z", () -> { commandHistory.undo(); syncCodeArea(); });
+        MenuItem redo  = mkItem("Повторити",    "Ctrl+Y", () -> { commandHistory.redo(); syncCodeArea(); });
+        MenuItem cut   = mkItem("Вирізати",     "Ctrl+X", codeArea::cut);
+        MenuItem copy  = mkItem("Копіювати",    "Ctrl+C", codeArea::copy);
+        MenuItem paste = mkItem("Вставити",     "Ctrl+V", codeArea::paste);
+        MenuItem selAll = mkItem("Виділити все","Ctrl+A", codeArea::selectAll);
+        MenuItem find  = mkItem("Пошук і заміна","Ctrl+F", () -> {
             findReplaceBar.setVisible(!findReplaceBar.isVisible());
             if (findReplaceBar.isVisible()) findReplaceBar.focusSearch();
         });
-        editMenu.getItems().addAll(undo, redo, new SeparatorMenuItem(), cut, copy, paste, new SeparatorMenuItem(), selectAll, find);
+        editMenu.getItems().addAll(undo, redo, new SeparatorMenuItem(),
+                cut, copy, paste, new SeparatorMenuItem(), selAll, find);
 
-        // === View Menu ===
-        Menu viewMenu = new Menu("View");
-        MenuItem toggleBookmarkPanel = new MenuItem("Toggle Bookmark Panel");
-        toggleBookmarkPanel.setOnAction(e -> {
+        // === ВИГЛЯД ===
+        Menu viewMenu = new Menu("👁 Вигляд");
+
+        // Вибір теми
+        Menu themeMenu = new Menu("🎨 Тема");
+        MenuItem darkTheme  = new MenuItem("🌙 Темна (Darcula)");
+        MenuItem lightTheme = new MenuItem("☀ Світла");
+        darkTheme.setOnAction(e  -> applyTheme("dark"));
+        lightTheme.setOnAction(e -> applyTheme("light"));
+        themeMenu.getItems().addAll(darkTheme, lightTheme);
+
+        // Вибір шрифту
+        Menu fontMenu = new Menu("🔤 Розмір шрифту");
+        int[] sizes = {10, 12, 14, 16, 18, 20, 24};
+        for (int sz : sizes) {
+            MenuItem fi = new MenuItem(sz + " px");
+            fi.setOnAction(e -> setFontSize(sz));
+            fontMenu.getItems().add(fi);
+        }
+
+        MenuItem togglePanel = new MenuItem("Приховати/Показати панель закладок");
+        togglePanel.setOnAction(e -> {
             if (splitPane.getItems().contains(bookmarkPanel)) {
                 splitPane.getItems().remove(bookmarkPanel);
             } else {
                 splitPane.getItems().add(0, bookmarkPanel);
-                splitPane.setDividerPositions(0.2);
+                splitPane.setDividerPositions(0.22);
             }
         });
-        MenuItem toggleLineNumbers = new MenuItem("Toggle Line Numbers");
-        toggleLineNumbers.setOnAction(e -> {
-            if (codeArea.getParagraphGraphicFactory() != null) {
+        MenuItem toggleNums = new MenuItem("Номери рядків");
+        toggleNums.setOnAction(e -> {
+            if (codeArea.getParagraphGraphicFactory() != null)
                 codeArea.setParagraphGraphicFactory(null);
-            } else {
+            else
                 codeArea.setParagraphGraphicFactory(LineNumberFactory.get(codeArea));
-            }
         });
-        MenuItem wordWrap = new MenuItem("Word Wrap");
+        MenuItem wordWrap = new MenuItem("Перенос слів");
         wordWrap.setOnAction(e -> codeArea.setWrapText(!codeArea.isWrapText()));
-        MenuItem zoomIn = createMenuItem("Zoom In", new KeyCodeCombination(KeyCode.EQUALS, KeyCombination.CONTROL_DOWN), () -> zoom(1.1));
-        MenuItem zoomOut = createMenuItem("Zoom Out", new KeyCodeCombination(KeyCode.MINUS, KeyCombination.CONTROL_DOWN), () -> zoom(0.9));
-        viewMenu.getItems().addAll(toggleBookmarkPanel, toggleLineNumbers, wordWrap, new SeparatorMenuItem(), zoomIn, zoomOut);
+        MenuItem zoomIn  = mkItem("Збільшити шрифт", "Ctrl+=", () -> zoom(1.1));
+        MenuItem zoomOut = mkItem("Зменшити шрифт",  "Ctrl+-", () -> zoom(0.9));
+        viewMenu.getItems().addAll(themeMenu, fontMenu, new SeparatorMenuItem(),
+                togglePanel, toggleNums, wordWrap, new SeparatorMenuItem(), zoomIn, zoomOut);
 
-        // === Navigate Menu ===
-        Menu navMenu = new Menu("Navigate");
-        MenuItem goToLine = createMenuItem("Go to Line", new KeyCodeCombination(KeyCode.G, KeyCombination.CONTROL_DOWN), () -> {
-            GoToLineDialog.showAndWait(codeArea.getParagraphs().size()).ifPresent(line -> {
-                codeArea.moveTo(line, 0);
-                codeArea.requestFollowCaret();
-            });
-        });
-        MenuItem nextBookmark = createMenuItem("Next Bookmark", new KeyCodeCombination(KeyCode.F2), () -> navigateBookmark(1));
-        MenuItem prevBookmark = createMenuItem("Previous Bookmark", new KeyCodeCombination(KeyCode.F2, KeyCombination.SHIFT_DOWN), () -> navigateBookmark(-1));
-        MenuItem toggleBookmark = createMenuItem("Toggle Bookmark", new KeyCodeCombination(KeyCode.F2, KeyCombination.CONTROL_DOWN), () -> {
+        // === НАВІГАЦІЯ ===
+        Menu navMenu = new Menu("🧭 Навігація");
+        MenuItem goToLine    = mkItem("Перейти до рядка...", "Ctrl+G", () ->
+                GoToLineDialog.showAndWait(codeArea.getParagraphs().size()).ifPresent(line -> {
+                    codeArea.moveTo(line, 0); codeArea.requestFollowCaret();
+                }));
+        MenuItem nextBm  = mkItem("Наступна закладка",      "F2",          () -> navigateBookmark(1));
+        MenuItem prevBm  = mkItem("Попередня закладка",     "Shift+F2",    () -> navigateBookmark(-1));
+        MenuItem toggleBm = mkItem("Поставити/зняти закладку","Ctrl+F2",   () -> {
             int line = codeArea.getCurrentParagraph();
             documentModel.toggleBookmark(line);
         });
-        navMenu.getItems().addAll(goToLine, new SeparatorMenuItem(), nextBookmark, prevBookmark, toggleBookmark);
+        navMenu.getItems().addAll(goToLine, new SeparatorMenuItem(), nextBm, prevBm, toggleBm);
 
-        // === Macros Menu ===
-        Menu macroMenu = new Menu("Macros");
-        MenuItem startRecording = createMenuItem("Start Recording", new KeyCodeCombination(KeyCode.R, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN), () -> {
-            macroService.startRecording("Macro " + (macroService.getMacroNames().size() + 1));
-            statusBar.updateMacroRecording(true);
+        // === МАКРОСИ ===
+        Menu macroMenu = new Menu("⏺ Макроси");
+
+        MenuItem startRec = mkItem("▶ Почати запис", "Ctrl+Shift+R", () -> {
+            TextInputDialog dlg = new TextInputDialog("Макрос " + (macroService.getMacroNames().size() + 1));
+            dlg.setTitle("Новий макрос");
+            dlg.setHeaderText("Введіть назву макросу:");
+            dlg.setContentText("Назва:");
+            dlg.showAndWait().ifPresent(name -> {
+                if (!name.isBlank()) {
+                    macroService.startRecording(name);
+                    statusBar.updateMacroRecording(true);
+                }
+            });
         });
-        MenuItem stopRecording = new MenuItem("Stop Recording");
-        stopRecording.setOnAction(e -> {
+
+        MenuItem stopRec = new MenuItem("⏹ Зупинити запис");
+        stopRec.setOnAction(e -> {
             macroService.stopRecording();
             statusBar.updateMacroRecording(false);
         });
-        MenuItem execMacro = new MenuItem("Execute Last Macro");
-        execMacro.setOnAction(e -> {
-            List<String> names = macroService.getMacroNames();
-            if (!names.isEmpty()) {
-                macroService.executeMacro(names.get(names.size() - 1), commandHistory);
-                syncCodeArea();
-            }
-        });
-        MenuItem manageMacros = new MenuItem("Manage Macros...");
-        manageMacros.setOnAction(e -> {
-            List<String> names = macroService.getMacroNames();
-            if (names.isEmpty()) {
-                new Alert(Alert.AlertType.INFORMATION, "No macros recorded.").showAndWait();
-            } else {
-                ChoiceDialog<String> dialog = new ChoiceDialog<>(names.get(0), names);
-                dialog.setTitle("Execute Macro");
-                dialog.setHeaderText("Select a macro to execute:");
-                dialog.showAndWait().ifPresent(name -> {
-                    macroService.executeMacro(name, commandHistory);
-                    syncCodeArea();
-                });
-            }
-        });
-        macroMenu.getItems().addAll(startRecording, stopRecording, execMacro, new SeparatorMenuItem(), manageMacros);
 
-        // === Encoding Menu ===
-        Menu encodingMenu = new Menu("Encoding");
-        String[] encodings = {"UTF-8", "UTF-16", "ISO-8859-1", "Windows-1251", "KOI8-U", "ASCII"};
-        for (String enc : encodings) {
-            MenuItem encItem = new MenuItem(enc);
-            encItem.setOnAction(e -> {
+        MenuItem execMacro = new MenuItem("▶▶ Виконати макрос...");
+        execMacro.setOnAction(e -> showMacroDialog());
+
+        MenuItem manageMacros = new MenuItem("⚙ Керування макросами...");
+        manageMacros.setOnAction(e -> showMacroManageDialog());
+
+        macroMenu.getItems().addAll(startRec, stopRec, new SeparatorMenuItem(), execMacro, manageMacros);
+
+        // === КОДУВАННЯ ===
+        Menu encMenu = new Menu("🔠 Кодування");
+        for (String enc : new String[]{"UTF-8","UTF-16","ISO-8859-1","Windows-1251","KOI8-U","ASCII"}) {
+            MenuItem ei = new MenuItem(enc);
+            ei.setOnAction(e -> {
                 currentEncoding = enc;
                 documentModel.setEncoding(enc);
                 statusBar.updateEncoding(enc);
+                dbService.saveSetting("encoding", enc);
             });
-            encodingMenu.getItems().add(encItem);
+            encMenu.getItems().add(ei);
         }
 
-        // === Help Menu ===
-        Menu helpMenu = new Menu("Help");
-        MenuItem about = new MenuItem("About");
+        // === ДОВІДКА ===
+        Menu helpMenu = new Menu("❓ Довідка");
+        MenuItem shortcuts = new MenuItem("Гарячі клавіші");
+        shortcuts.setOnAction(e -> showShortcuts());
+        MenuItem about = new MenuItem("Про програму");
         about.setOnAction(e -> {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("About");
-            alert.setHeaderText("Text Editor Pro");
-            alert.setContentText("Advanced JavaFX Text Editor\nPatterns: Command, Strategy, Observer, Template Method, Flyweight, SOA\nVersion 1.0");
-            alert.showAndWait();
+            Alert a = new Alert(Alert.AlertType.INFORMATION);
+            a.setTitle("Про програму");
+            a.setHeaderText("Text Editor Pro v1.0");
+            a.setContentText("""
+                Розширений текстовий редактор на JavaFX 21.
+                
+                Патерни проєктування:
+                  • Command (Undo/Redo, Макроси)
+                  • Strategy (Підсвічування, Кодування)
+                  • Observer (StatusBar, Закладки)
+                  • Template Method (Відкриття/Збереження)
+                  • Flyweight (Стилі тексту)
+                  • SOA (Сервісна архітектура)
+                
+                База даних: SQLite
+                Бібліотека: RichTextFX 0.11.3
+                """);
+            a.showAndWait();
         });
-        helpMenu.getItems().add(about);
+        helpMenu.getItems().addAll(shortcuts, about);
 
-        menuBar.getMenus().addAll(fileMenu, editMenu, viewMenu, navMenu, macroMenu, encodingMenu, helpMenu);
+        menuBar.getMenus().addAll(fileMenu, editMenu, viewMenu, navMenu, macroMenu, encMenu, helpMenu);
         return menuBar;
     }
 
+    // ─── Toolbar ──────────────────────────────────────────────────────────────
+
     private ToolBar createToolBar() {
-        ToolBar toolBar = new ToolBar();
-        Button btnNew = new Button("New");
-        btnNew.setOnAction(e -> newFile());
-        Button btnOpen = new Button("Open");
-        btnOpen.setOnAction(e -> openFile());
-        Button btnSave = new Button("Save");
-        btnSave.setOnAction(e -> saveFile());
-        
-        toolBar.getItems().addAll(btnNew, btnOpen, btnSave);
-        return toolBar;
+        ToolBar bar = new ToolBar();
+
+        Button btnNew   = toolBtn("📄 Новий",   this::newFile,  "Створити новий файл (Ctrl+N)");
+        Button btnOpen  = toolBtn("📂 Відкрити",this::openFile, "Відкрити файл (Ctrl+O)");
+        Button btnSave  = toolBtn("💾 Зберегти",this::saveFile, "Зберегти (Ctrl+S)");
+        Button btnUndo  = toolBtn("↩ Скасувати",() -> { commandHistory.undo(); syncCodeArea(); }, "Скасувати (Ctrl+Z)");
+        Button btnRedo  = toolBtn("↪ Повторити",() -> { commandHistory.redo(); syncCodeArea(); }, "Повторити (Ctrl+Y)");
+        Button btnFind  = toolBtn("🔍 Пошук",   () -> { findReplaceBar.setVisible(!findReplaceBar.isVisible()); if(findReplaceBar.isVisible())findReplaceBar.focusSearch(); }, "Пошук і заміна (Ctrl+F)");
+        Button btnBm    = toolBtn("📌 Закладка",() -> documentModel.toggleBookmark(codeArea.getCurrentParagraph()), "Поставити/зняти закладку (Ctrl+F2)");
+
+        // Вибір теми прямо у тулбарі
+        Button btnTheme = toolBtn("🌙/☀ Тема",  () -> applyTheme(isDarkTheme ? "light" : "dark"), "Перемкнути тему");
+
+        bar.getItems().addAll(btnNew, btnOpen, btnSave, new Separator(),
+                btnUndo, btnRedo, new Separator(), btnFind, btnBm, new Separator(), btnTheme);
+        return bar;
     }
 
-    private MenuItem createMenuItem(String text, KeyCombination accelerator, Runnable action) {
+    private Button toolBtn(String text, Runnable action, String tooltip) {
+        Button b = new Button(text);
+        b.setOnAction(e -> action.run());
+        b.setTooltip(new Tooltip(tooltip));
+        return b;
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    private MenuItem mkItem(String text, String shortcut, Runnable action) {
         MenuItem item = new MenuItem(text);
-        if (accelerator != null) item.setAccelerator(accelerator);
+        if (shortcut != null) {
+            try {
+                item.setAccelerator(KeyCombination.valueOf(shortcut));
+            } catch (Exception ignored) {}
+        }
         item.setOnAction(e -> action.run());
         return item;
     }
+
+    // ─── Theme ────────────────────────────────────────────────────────────────
+
+    private void applyTheme(String theme) {
+        isDarkTheme = theme.equals("dark");
+        stage.getScene().getStylesheets().clear();
+        String css = isDarkTheme ? "/styles/editor.css" : "/styles/light-theme.css";
+        String url = getClass().getResource(css) != null
+                ? getClass().getResource(css).toExternalForm() : null;
+        if (url != null) stage.getScene().getStylesheets().add(url);
+        dbService.saveSetting("theme", theme);
+        codeArea.setStyle("-fx-font-size: " + currentFontSize + "px;");
+    }
+
+    private void setFontSize(int size) {
+        currentFontSize = size;
+        codeArea.setStyle("-fx-font-size: " + size + "px;");
+        dbService.saveSetting("fontSize", String.valueOf(size));
+    }
+
+    private void zoom(double factor) {
+        currentFontSize = Math.max(8, Math.min(48, currentFontSize * factor));
+        codeArea.setStyle("-fx-font-size: " + currentFontSize + "px;");
+    }
+
+    // ─── Макроси діалоги ──────────────────────────────────────────────────────
+
+    private void showMacroDialog() {
+        List<String> names = macroService.getMacroNames();
+        if (names.isEmpty()) {
+            showInfo("Немає макросів", "Спочатку запишіть макрос:\nМакроси → ▶ Почати запис");
+            return;
+        }
+        ChoiceDialog<String> dlg = new ChoiceDialog<>(names.get(0), names);
+        dlg.setTitle("Виконати макрос");
+        dlg.setHeaderText("Оберіть макрос для виконання:");
+        dlg.setContentText("Макрос:");
+        dlg.showAndWait().ifPresent(name -> {
+            macroService.executeMacro(name, commandHistory);
+            syncCodeArea();
+        });
+    }
+
+    private void showMacroManageDialog() {
+        List<String> names = macroService.getMacroNames();
+        if (names.isEmpty()) {
+            showInfo("Немає макросів", "Спочатку запишіть макрос:\nМакроси → ▶ Почати запис");
+            return;
+        }
+        // Простий діалог керування
+        Dialog<ButtonType> dlg = new Dialog<>();
+        dlg.setTitle("Керування макросами");
+        dlg.setHeaderText("Список макросів:");
+        ListView<String> lv = new ListView<>();
+        lv.getItems().addAll(names);
+        lv.setPrefHeight(200);
+
+        Button btnRun    = new Button("▶ Виконати");
+        Button btnRename = new Button("✏ Перейменувати");
+        Button btnDel    = new Button("🗑 Видалити");
+
+        btnRun.setOnAction(e -> {
+            String sel = lv.getSelectionModel().getSelectedItem();
+            if (sel != null) { macroService.executeMacro(sel, commandHistory); syncCodeArea(); }
+        });
+        btnRename.setOnAction(e -> {
+            String sel = lv.getSelectionModel().getSelectedItem();
+            if (sel == null) return;
+            TextInputDialog ti = new TextInputDialog(sel);
+            ti.setTitle("Перейменувати"); ti.setHeaderText(null); ti.setContentText("Нова назва:");
+            ti.showAndWait().ifPresent(newName -> {
+                if (!newName.isBlank() && !newName.equals(sel)) {
+                    macroService.renameMacro(sel, newName);
+                    lv.getItems().setAll(macroService.getMacroNames());
+                }
+            });
+        });
+        btnDel.setOnAction(e -> {
+            String sel = lv.getSelectionModel().getSelectedItem();
+            if (sel == null) return;
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Видалити макрос «" + sel + "»?", ButtonType.YES, ButtonType.NO);
+            confirm.showAndWait().ifPresent(bt -> {
+                if (bt == ButtonType.YES) {
+                    macroService.deleteMacro(sel);
+                    lv.getItems().setAll(macroService.getMacroNames());
+                }
+            });
+        });
+
+        HBox btnBox = new HBox(8, btnRun, btnRename, btnDel);
+        VBox content = new VBox(8, lv, btnBox);
+        content.setPadding(new Insets(10));
+        dlg.getDialogPane().setContent(content);
+        dlg.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dlg.showAndWait();
+    }
+
+    // ─── Гарячі клавіші довідка ───────────────────────────────────────────────
+
+    private void showShortcuts() {
+        Alert a = new Alert(Alert.AlertType.INFORMATION);
+        a.setTitle("Гарячі клавіші");
+        a.setHeaderText("Список гарячих клавіш редактора");
+        a.setContentText("""
+            📁 Файл:
+              Ctrl+N        — Новий файл
+              Ctrl+O        — Відкрити файл
+              Ctrl+S        — Зберегти
+              Ctrl+Shift+S  — Зберегти як
+
+            ✏ Правка:
+              Ctrl+Z        — Скасувати
+              Ctrl+Y        — Повторити
+              Ctrl+X/C/V    — Вирізати/Копіювати/Вставити
+              Ctrl+A        — Виділити все
+              Ctrl+F        — Пошук і заміна
+
+            🧭 Навігація:
+              Ctrl+G        — Перейти до рядка
+              Ctrl+F2       — Поставити/зняти закладку
+              F2            — Наступна закладка
+              Shift+F2      — Попередня закладка
+
+            ⏺ Макроси:
+              Ctrl+Shift+R  — Почати запис макросу
+
+            ✨ Редагування:
+              Tab           — Розгорнути сніппет або відступ
+              Ctrl+Space    — Автодоповнення
+              Ctrl+=        — Збільшити шрифт
+              Ctrl+-        — Зменшити шрифт
+            """);
+        a.showAndWait();
+    }
+
+    // ─── Sync, status ─────────────────────────────────────────────────────────
 
     private void syncCodeArea() {
         isProgrammaticChange = true;
@@ -392,102 +547,126 @@ public class MainView extends BorderPane implements DocumentObserver {
 
     private void updateStatusBar() {
         int line = codeArea.getCurrentParagraph();
-        int col = codeArea.getCaretColumn();
+        int col  = codeArea.getCaretColumn();
         statusBar.updateCursor(line, col);
-        
         String text = codeArea.getText();
-        int chars = text.length();
         int words = text.trim().isEmpty() ? 0 : text.trim().split("\\s+").length;
-        statusBar.updateCounts(words, chars);
+        statusBar.updateCounts(words, text.length());
         statusBar.updateModified(documentModel.isModified());
     }
 
-    private void zoom(double factor) {
-        currentFontSize = Math.max(8, Math.min(48, currentFontSize * factor));
-        codeArea.setStyle("-fx-font-size: " + currentFontSize + "px;");
-    }
+    // ─── Bookmark navigation ──────────────────────────────────────────────────
 
     private void navigateBookmark(int direction) {
         List<Integer> lines = documentModel.getBookmarks().stream()
-                .map(Bookmark::getLineNumber)
-                .sorted()
-                .collect(Collectors.toList());
-        if (lines.isEmpty()) return;
-        
-        int currentLine = codeArea.getCurrentParagraph();
-        if (direction > 0) {
-            for (int line : lines) {
-                if (line > currentLine) {
-                    codeArea.moveTo(line, 0);
-                    codeArea.requestFollowCaret();
-                    return;
-                }
-            }
-            codeArea.moveTo(lines.get(0), 0);
-        } else {
-            for (int i = lines.size() - 1; i >= 0; i--) {
-                if (lines.get(i) < currentLine) {
-                    codeArea.moveTo(lines.get(i), 0);
-                    codeArea.requestFollowCaret();
-                    return;
-                }
-            }
-            codeArea.moveTo(lines.get(lines.size() - 1), 0);
+                .map(Bookmark::getLineNumber).sorted().collect(Collectors.toList());
+        if (lines.isEmpty()) {
+            showInfo("Немає закладок",
+                    "Встановіть закладку на потрібному рядку\nза допомогою Ctrl+F2 або кнопки 📌 на тулбарі.");
+            return;
         }
+        int cur = codeArea.getCurrentParagraph();
+        if (direction > 0) {
+            for (int ln : lines) if (ln > cur) { jump(ln); return; }
+            jump(lines.get(0));
+        } else {
+            for (int i = lines.size() - 1; i >= 0; i--)
+                if (lines.get(i) < cur) { jump(lines.get(i)); return; }
+            jump(lines.get(lines.size() - 1));
+        }
+    }
+
+    private void jump(int line) {
+        codeArea.moveTo(line, 0);
         codeArea.requestFollowCaret();
     }
 
-    // === File operations ===
+    // ─── File operations ──────────────────────────────────────────────────────
 
     private void newFile() {
-        isProgrammaticChange = true;
-        codeArea.replaceText("");
-        isProgrammaticChange = false;
-        documentModel.setText("");
-        currentFileName = "Untitled";
-        commandHistory.clear();
-        stage.setTitle("Text Editor Pro — Untitled");
-        updateStatusBar();
+        // Якщо є незбережені зміни — питаємо
+        if (documentModel.isModified() && !codeArea.getText().isEmpty()) {
+            Alert a = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Зберегти поточний файл перед створенням нового?",
+                    ButtonType.YES, ButtonType.NO, ButtonType.CANCEL);
+            a.setTitle("Незбережені зміни");
+            a.setHeaderText(null);
+            Optional<ButtonType> r = a.showAndWait();
+            if (r.isEmpty() || r.get() == ButtonType.CANCEL) return;
+            if (r.get() == ButtonType.YES) saveFile();
+        }
+
+        // Вибір типу нового файлу
+        ChoiceDialog<String> typeDlg = new ChoiceDialog<>("Java (.java)", List.of(
+                "Java (.java)", "Текстовий (.txt)", "Markdown (.md)", "Без назви"));
+        typeDlg.setTitle("Новий файл");
+        typeDlg.setHeaderText("Оберіть тип нового файлу:");
+        typeDlg.setContentText("Тип файлу:");
+        typeDlg.showAndWait().ifPresent(type -> {
+            String template = switch (type) {
+                case "Java (.java)" -> """
+                        public class Main {
+                            public static void main(String[] args) {
+                                // TODO: ваш код
+                            }
+                        }
+                        """;
+                case "Markdown (.md)"  -> "# Заголовок\n\nТекст...\n";
+                default -> "";
+            };
+            String ext = switch (type) {
+                case "Java (.java)"  -> ".java";
+                case "Markdown (.md)"-> ".md";
+                case "Текстовий (.txt)"-> ".txt";
+                default -> "";
+            };
+            currentFileName = "Без назви" + ext;
+            isProgrammaticChange = true;
+            codeArea.replaceText(template);
+            isProgrammaticChange = false;
+            documentModel.setText(template);
+            documentModel.setFilePath(null);
+            documentModel.setModified(false);
+            commandHistory.clear();
+            stage.setTitle("Text Editor Pro — " + currentFileName);
+            statusBar.updateLanguage(syntaxService.getStrategyForFile(currentFileName).getLanguageName());
+            applyHighlighting();
+            updateStatusBar();
+        });
     }
-    
+
     private void openFile() {
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Open File");
+        chooser.setTitle("Відкрити файл");
         chooser.getExtensionFilters().addAll(
-            new FileChooser.ExtensionFilter("All Files", "*.*"),
-            new FileChooser.ExtensionFilter("Java Files", "*.java"),
-            new FileChooser.ExtensionFilter("Markdown Files", "*.md"),
-            new FileChooser.ExtensionFilter("Text Files", "*.txt")
-        );
+                new FileChooser.ExtensionFilter("Усі файли", "*.*"),
+                new FileChooser.ExtensionFilter("Java файли", "*.java"),
+                new FileChooser.ExtensionFilter("Markdown", "*.md"),
+                new FileChooser.ExtensionFilter("Текстові", "*.txt"));
         File file = chooser.showOpenDialog(stage);
-        if (file != null) {
-            try {
-                Document doc = fileService.openFile(file.getAbsolutePath());
-                isProgrammaticChange = true;
-                codeArea.replaceText(doc.getText());
-                isProgrammaticChange = false;
-                
-                documentModel.setText(doc.getText());
-                documentModel.setFilePath(doc.getFilePath());
-                documentModel.setEncoding(doc.getEncoding());
-                documentModel.setFileName(file.getName());
-                
-                currentFileName = file.getName();
-                currentEncoding = doc.getEncoding();
-                commandHistory.clear();
-                
-                statusBar.updateEncoding(currentEncoding);
-                statusBar.updateLanguage(syntaxService.getStrategyForFile(currentFileName).getLanguageName());
-                stage.setTitle("Text Editor Pro — " + currentFileName);
-                
-                applyHighlighting();
-                updateStatusBar();
-            } catch (Exception ex) {
-                new Alert(Alert.AlertType.ERROR, "Error opening file:\n" + ex.getMessage()).showAndWait();
-            }
+        if (file == null) return;
+        try {
+            Document doc = fileService.openFile(file.getAbsolutePath());
+            isProgrammaticChange = true;
+            codeArea.replaceText(doc.getText());
+            isProgrammaticChange = false;
+            documentModel.setText(doc.getText());
+            documentModel.setFilePath(doc.getFilePath());
+            documentModel.setEncoding(doc.getEncoding());
+            documentModel.setFileName(file.getName());
+            currentFileName   = file.getName();
+            currentEncoding   = doc.getEncoding();
+            commandHistory.clear();
+            statusBar.updateEncoding(currentEncoding);
+            statusBar.updateLanguage(syntaxService.getStrategyForFile(currentFileName).getLanguageName());
+            stage.setTitle("Text Editor Pro — " + currentFileName);
+            applyHighlighting();
+            updateStatusBar();
+        } catch (Exception ex) {
+            showError("Помилка відкриття файлу", ex.getMessage());
         }
     }
-    
+
     private void saveFile() {
         if (documentModel.getFilePath() != null) {
             try {
@@ -495,51 +674,56 @@ public class MainView extends BorderPane implements DocumentObserver {
                 fileService.saveFile(documentModel);
                 stage.setTitle("Text Editor Pro — " + currentFileName);
             } catch (Exception ex) {
-                new Alert(Alert.AlertType.ERROR, "Error saving file:\n" + ex.getMessage()).showAndWait();
+                showError("Помилка збереження", ex.getMessage());
             }
         } else {
             saveAsFile();
         }
     }
-    
+
     private void saveAsFile() {
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Save As");
+        chooser.setTitle("Зберегти як");
         chooser.getExtensionFilters().addAll(
-            new FileChooser.ExtensionFilter("All Files", "*.*"),
-            new FileChooser.ExtensionFilter("Java Files", "*.java"),
-            new FileChooser.ExtensionFilter("Markdown Files", "*.md"),
-            new FileChooser.ExtensionFilter("Text Files", "*.txt")
-        );
-        if (currentFileName != null && !currentFileName.equals("Untitled")) {
-            chooser.setInitialFileName(currentFileName);
-        }
+                new FileChooser.ExtensionFilter("Усі файли", "*.*"),
+                new FileChooser.ExtensionFilter("Java файли", "*.java"),
+                new FileChooser.ExtensionFilter("Markdown", "*.md"),
+                new FileChooser.ExtensionFilter("Текстові", "*.txt"));
+        if (!currentFileName.equals("Без назви")) chooser.setInitialFileName(currentFileName);
         File file = chooser.showSaveDialog(stage);
-        if (file != null) {
-            try {
-                documentModel.setText(codeArea.getText());
-                fileService.saveFile(documentModel, file.getAbsolutePath(), currentEncoding);
-                currentFileName = file.getName();
-                documentModel.setFileName(currentFileName);
-                stage.setTitle("Text Editor Pro — " + currentFileName);
-                statusBar.updateLanguage(syntaxService.getStrategyForFile(currentFileName).getLanguageName());
-                applyHighlighting();
-            } catch (Exception ex) {
-                new Alert(Alert.AlertType.ERROR, "Error saving file:\n" + ex.getMessage()).showAndWait();
-            }
+        if (file == null) return;
+        try {
+            documentModel.setText(codeArea.getText());
+            fileService.saveFile(documentModel, file.getAbsolutePath(), currentEncoding);
+            currentFileName = file.getName();
+            documentModel.setFileName(currentFileName);
+            stage.setTitle("Text Editor Pro — " + currentFileName);
+            statusBar.updateLanguage(syntaxService.getStrategyForFile(currentFileName).getLanguageName());
+            applyHighlighting();
+        } catch (Exception ex) {
+            showError("Помилка збереження", ex.getMessage());
         }
     }
 
-    private void setupDragAndDrop() {
-        codeArea.setOnDragOver(event -> {
-            if (event.getDragboard().hasFiles()) {
-                event.acceptTransferModes(TransferMode.COPY);
-            }
-            event.consume();
-        });
+    private boolean confirmExit() {
+        if (documentModel.isModified()) {
+            Alert a = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Файл не збережено. Все одно вийти?", ButtonType.YES, ButtonType.NO);
+            a.setTitle("Вихід"); a.setHeaderText(null);
+            return a.showAndWait().map(b -> b == ButtonType.YES).orElse(false);
+        }
+        return true;
+    }
 
-        codeArea.setOnDragDropped(event -> {
-            Dragboard db = event.getDragboard();
+    // ─── Drag & Drop ──────────────────────────────────────────────────────────
+
+    private void setupDragAndDrop() {
+        codeArea.setOnDragOver(e -> {
+            if (e.getDragboard().hasFiles()) e.acceptTransferModes(TransferMode.COPY);
+            e.consume();
+        });
+        codeArea.setOnDragDropped(e -> {
+            Dragboard db = e.getDragboard();
             if (db.hasFiles()) {
                 File file = db.getFiles().get(0);
                 try {
@@ -553,40 +737,30 @@ public class MainView extends BorderPane implements DocumentObserver {
                     currentEncoding = doc.getEncoding();
                     commandHistory.clear();
                     stage.setTitle("Text Editor Pro — " + currentFileName);
-                    applyHighlighting();
-                    updateStatusBar();
-                } catch (Exception ex) {
-                    new Alert(Alert.AlertType.ERROR, "Error opening file:\n" + ex.getMessage()).showAndWait();
-                }
-                event.setDropCompleted(true);
-            } else {
-                event.setDropCompleted(false);
-            }
-            event.consume();
+                    applyHighlighting(); updateStatusBar();
+                } catch (Exception ex) { showError("Помилка відкриття", ex.getMessage()); }
+                e.setDropCompleted(true);
+            } else { e.setDropCompleted(false); }
+            e.consume();
         });
     }
 
-    // === DocumentObserver implementation ===
+    // ─── Utils ────────────────────────────────────────────────────────────────
 
-    @Override
-    public void onTextChanged(DocumentEvent event) {
-        // Already handled via codeArea listeners
+    private void showInfo(String title, String msg) {
+        Alert a = new Alert(Alert.AlertType.INFORMATION, msg); a.setTitle(title); a.setHeaderText(null); a.showAndWait();
     }
 
-    @Override
-    public void onCursorMoved(int line, int column) {
-        // Handled by caretPositionProperty listener
+    private void showError(String title, String msg) {
+        Alert a = new Alert(Alert.AlertType.ERROR, msg); a.setTitle(title); a.setHeaderText(null); a.showAndWait();
     }
 
-    @Override
-    public void onBookmarkChanged(DocumentEvent event) {
-        // BookmarkPanel handles this
-    }
+    // ─── DocumentObserver ─────────────────────────────────────────────────────
 
-    @Override
-    public void onDocumentLoaded(DocumentEvent event) {
-        // Handled in openFile()
-    }
+    @Override public void onTextChanged(DocumentEvent event) {}
+    @Override public void onCursorMoved(int line, int column) {}
+    @Override public void onBookmarkChanged(DocumentEvent event) {}
+    @Override public void onDocumentLoaded(DocumentEvent event) {}
 
     @Override
     public void onModifiedStateChanged(boolean modified) {
