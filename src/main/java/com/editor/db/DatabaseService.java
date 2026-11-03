@@ -5,10 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
 
-/**
- * Сервіс бази даних SQLite.
- * Зберігає макроси, налаштування теми та мови.
- */
+
 public class DatabaseService {
 
     private static final Logger log = Logger.getLogger(DatabaseService.class.getName());
@@ -58,11 +55,10 @@ public class DatabaseService {
         }
     }
 
-    // ─── Макроси ──────────────────────────────────────────────────────────────
 
     public void saveMacro(String name, List<MacroCommandRecord> commands) {
         try {
-            // Видаляємо старий якщо є
+
             deleteMacro(name);
 
             String insertMacro = "INSERT INTO macros (name) VALUES (?)";
@@ -140,7 +136,7 @@ public class DatabaseService {
         }
     }
 
-    // ─── Налаштування ─────────────────────────────────────────────────────────
+
 
     public void saveSetting(String key, String value) {
         String sql = "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)";
@@ -171,7 +167,7 @@ public class DatabaseService {
         } catch (SQLException ignored) {}
     }
 
-    // ─── Record для передачі команд макросу ────────────────────────────────────
+
 
     public record MacroCommandRecord(String type, int offset, String payload) {}
 }
