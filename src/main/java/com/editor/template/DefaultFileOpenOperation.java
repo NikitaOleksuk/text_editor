@@ -43,7 +43,7 @@ public class DefaultFileOpenOperation extends FileOpenOperation {
         if (encodingService != null) {
             return encodingService.detectEncoding(data);
         }
-        return "UTF-8"; // Fallback encoding
+        return "UTF-8";
     }
 
     @Override

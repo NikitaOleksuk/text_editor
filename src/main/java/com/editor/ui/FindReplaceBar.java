@@ -176,7 +176,7 @@ public class FindReplaceBar extends HBox {
         if (matchIndices.isEmpty()) return;
         String replacement = replaceField.getText();
         
-        // Reverse order to not mess up indices
+
         for (int i = matchIndices.size() - 1; i >= 0; i--) {
             int start = matchIndices.get(i);
             int len = matchLengths.get(i);

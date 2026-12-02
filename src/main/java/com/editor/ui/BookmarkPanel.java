@@ -1,49 +1,48 @@
 package com.editor.ui;
 
+import com.editor.command.CommandHistory;
 import com.editor.model.Bookmark;
 import com.editor.model.Document;
 import com.editor.model.DocumentEvent;
 import com.editor.observer.DocumentObserver;
+import com.editor.service.BookmarkService;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import org.fxmisc.richtext.CodeArea;
-import java.util.Optional;
 
-/**
- * Покращена панель закладок.
- * Показує список закладок, дозволяє переходити, додавати, видаляти та перейменовувати.
- */
+
 public class BookmarkPanel extends VBox implements DocumentObserver {
 
     private final ListView<Bookmark> listView;
     private final Document documentModel;
     private final CodeArea codeArea;
+    private final CommandHistory commandHistory;
+    private final BookmarkService bookmarkService;
     private final Label hintLabel;
 
-    public BookmarkPanel(Document documentModel, CodeArea codeArea) {
+    public BookmarkPanel(Document documentModel, CodeArea codeArea,
+                         CommandHistory commandHistory, BookmarkService bookmarkService) {
         this.documentModel = documentModel;
         this.codeArea = codeArea;
+        this.commandHistory = commandHistory;
+        this.bookmarkService = bookmarkService;
         this.setMinWidth(170);
         this.setPrefWidth(210);
         this.getStyleClass().add("bookmark-panel");
 
-        // Заголовок
         Label title = new Label("📌 Закладки");
         title.getStyleClass().add("bookmark-panel-title");
         title.setPadding(new Insets(8, 8, 4, 8));
 
-        // Підказка коли список порожній
-        hintLabel = new Label("Встановіть закладку:\nCtrl+F2 на потрібному рядку");
+        hintLabel = new Label("Встановіть закладку:\nCtrl+F2 на потрібному рядку\nабо кнопка «+ Додати»");
         hintLabel.setStyle("-fx-text-fill: #777777; -fx-font-size: 11px; -fx-padding: 10;");
         hintLabel.setWrapText(true);
 
-        // Список
         listView = new ListView<>();
         VBox.setVgrow(listView, Priority.ALWAYS);
         listView.setPlaceholder(hintLabel);
 
-        // Відображення закладок: "Рядок 5 — мітка"
         listView.setCellFactory(lv -> new ListCell<>() {
             @Override
             protected void updateItem(Bookmark item, boolean empty) {
@@ -60,63 +59,54 @@ public class BookmarkPanel extends VBox implements DocumentObserver {
             }
         });
 
-        // Подвійний клік → перехід до рядка
         listView.setOnMouseClicked(event -> {
-            if (event.getClickCount() == 2) {
-                goToSelected();
-            }
+            if (event.getClickCount() == 2) goToSelected();
         });
-
-        // Enter → перехід
         listView.setOnKeyPressed(e -> {
             if (e.getCode() == javafx.scene.input.KeyCode.ENTER) goToSelected();
         });
 
-        // Контекстне меню
         ContextMenu contextMenu = new ContextMenu();
-
         MenuItem goItem = new MenuItem("➡ Перейти");
         goItem.setOnAction(e -> goToSelected());
-
         MenuItem renameItem = new MenuItem("✏ Перейменувати");
         renameItem.setOnAction(e -> renameSelected());
-
         MenuItem removeItem = new MenuItem("🗑 Видалити");
         removeItem.setOnAction(e -> {
             Bookmark sel = listView.getSelectionModel().getSelectedItem();
-            if (sel != null) documentModel.removeBookmark(sel.getLineNumber());
+            if (sel != null) {
+                bookmarkService.removeBookmark(documentModel, sel.getLineNumber(), commandHistory);
+            }
         });
-
         contextMenu.getItems().addAll(goItem, renameItem, new SeparatorMenuItem(), removeItem);
         listView.setContextMenu(contextMenu);
 
-        // Панель кнопок внизу
         Button btnAdd = new Button("+ Додати");
         btnAdd.setTooltip(new Tooltip("Додати закладку на поточний рядок (Ctrl+F2)"));
         btnAdd.setMaxWidth(Double.MAX_VALUE);
         btnAdd.setOnAction(e -> {
             int line = codeArea.getCurrentParagraph();
-            // Запросити назву
             TextInputDialog dlg = new TextInputDialog();
             dlg.setTitle("Нова закладка");
             dlg.setHeaderText("Рядок " + (line + 1));
             dlg.setContentText("Назва (необов'язково):");
-            dlg.showAndWait().ifPresent(name ->
-                documentModel.addBookmark(line, name.isBlank() ? "Закладка " + (line + 1) : name)
-            );
+            dlg.showAndWait().ifPresent(name -> bookmarkService.addBookmark(
+                    documentModel, line,
+                    name.isBlank() ? "Закладка " + (line + 1) : name,
+                    commandHistory));
         });
 
         Button btnClear = new Button("Очистити");
         btnClear.setTooltip(new Tooltip("Видалити всі закладки"));
         btnClear.setMaxWidth(Double.MAX_VALUE);
         btnClear.setOnAction(e -> {
+            if (documentModel.getBookmarks().isEmpty()) return;
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
                     "Видалити всі закладки?", ButtonType.YES, ButtonType.NO);
             confirm.setHeaderText(null);
             confirm.showAndWait().ifPresent(bt -> {
                 if (bt == ButtonType.YES) {
-                    new java.util.ArrayList<>(documentModel.getBookmarks())
-                            .forEach(b -> documentModel.removeBookmark(b.getLineNumber()));
+                    bookmarkService.clearAllBookmarks(documentModel, commandHistory);
                 }
             });
         });
@@ -128,6 +118,7 @@ public class BookmarkPanel extends VBox implements DocumentObserver {
 
         this.getChildren().addAll(title, listView, buttons);
         documentModel.addObserver(this);
+        listView.getItems().setAll(documentModel.getBookmarks());
     }
 
     private void goToSelected() {
@@ -146,11 +137,12 @@ public class BookmarkPanel extends VBox implements DocumentObserver {
         dlg.setTitle("Перейменувати закладку");
         dlg.setHeaderText("Рядок " + (sel.getLineNumber() + 1));
         dlg.setContentText("Нова назва:");
-        dlg.showAndWait().ifPresent(newName -> {
-            documentModel.removeBookmark(sel.getLineNumber());
-            documentModel.addBookmark(sel.getLineNumber(), newName.isBlank() ? "Закладка" : newName);
-        });
+        dlg.showAndWait().ifPresent(newName -> bookmarkService.renameBookmark(
+                documentModel, sel.getLineNumber(),
+                newName.isBlank() ? "Закладка " + (sel.getLineNumber() + 1) : newName,
+                commandHistory));
     }
+
 
     @Override public void onTextChanged(DocumentEvent event) {}
     @Override public void onCursorMoved(int line, int column) {}
@@ -162,7 +154,7 @@ public class BookmarkPanel extends VBox implements DocumentObserver {
 
     @Override
     public void onDocumentLoaded(DocumentEvent event) {
-        listView.getItems().clear();
+        listView.getItems().setAll(documentModel.getBookmarks());
     }
 
     @Override public void onModifiedStateChanged(boolean modified) {}

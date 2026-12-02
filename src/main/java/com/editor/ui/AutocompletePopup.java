@@ -9,9 +9,6 @@ import javafx.stage.Popup;
 import org.fxmisc.richtext.CodeArea;
 import java.util.List;
 
-/**
- * Autocomplete Popup window for code suggestions.
- */
 public class AutocompletePopup extends Popup {
 
     private final ListView<String> suggestionList;

@@ -11,10 +11,7 @@ import com.editor.model.Document;
 
 import java.util.*;
 
-/**
- * Сервіс макросів з підтримкою бази даних (SQLite).
- * Зберігає записані макроси у БД та завантажує їх при старті.
- */
+
 public class MacroService {
 
     private final Map<String, MacroCommand> macros = new LinkedHashMap<>();
@@ -29,7 +26,7 @@ public class MacroService {
         loadFromDatabase();
     }
 
-    /** Завантаження макросів з SQLite при старті. */
+
     private void loadFromDatabase() {
         for (String name : db.loadMacroNames()) {
             MacroCommand macro = new MacroCommand(name);
@@ -47,13 +44,13 @@ public class MacroService {
         }
     }
 
-    /** Почати запис нового макросу з заданим ім'ям. */
+
     public void startRecording(String macroName) {
         currentMacro = new MacroCommand(macroName);
         recording = true;
     }
 
-    /** Зупинити запис і зберегти макрос у пам'яті та в БД. */
+
     public void stopRecording() {
         if (!recording || currentMacro == null) return;
         recording = false;
@@ -73,14 +70,14 @@ public class MacroService {
         currentMacro = null;
     }
 
-    /** Якщо зараз ведеться запис — додати команду до поточного макросу. */
+
     public void recordCommand(Command cmd) {
         if (recording && currentMacro != null) {
             currentMacro.addCommand(cmd);
         }
     }
 
-    /** Виконати макрос за ім'ям. */
+
     public void executeMacro(String name, CommandHistory history) {
         MacroCommand macro = macros.get(name);
         if (macro != null) {
@@ -88,7 +85,7 @@ public class MacroService {
         }
     }
 
-    /** Перейменувати макрос (і в пам'яті і в БД). */
+
     public void renameMacro(String oldName, String newName) {
         if (!macros.containsKey(oldName) || newName == null || newName.isBlank()) return;
         MacroCommand macro = macros.remove(oldName);

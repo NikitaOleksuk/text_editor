@@ -8,13 +8,10 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.geometry.Insets;
 
-/**
- * StatusBar для відображення інформації про стан редактора.
- * Implements DocumentObserver (Observer pattern) для реактивного оновлення.
- */
 public class StatusBar extends HBox implements DocumentObserver {
 
     private final Label cursorLabel;
+    private final Label pageLabel;
     private final Label encodingLabel;
     private final Label languageLabel;
     private final Label wordCharCountLabel;
@@ -27,6 +24,7 @@ public class StatusBar extends HBox implements DocumentObserver {
         this.getStyleClass().add("status-bar");
 
         cursorLabel = new Label("1:1");
+        pageLabel = new Label("Стор. 1/1");
         encodingLabel = new Label("UTF-8");
         languageLabel = new Label("Plain Text");
         wordCharCountLabel = new Label("0 words | 0 chars");
@@ -39,6 +37,7 @@ public class StatusBar extends HBox implements DocumentObserver {
 
         this.getChildren().addAll(
                 cursorLabel, new Separator(),
+                pageLabel, new Separator(),
                 encodingLabel, new Separator(),
                 languageLabel, new Separator(),
                 wordCharCountLabel,
@@ -50,6 +49,10 @@ public class StatusBar extends HBox implements DocumentObserver {
 
     public void updateCursor(int line, int col) {
         cursorLabel.setText((line + 1) + ":" + (col + 1));
+    }
+
+    public void updatePage(int current, int total) {
+        pageLabel.setText("Стор. " + current + "/" + total);
     }
 
     public void updateCounts(int words, int chars) {
@@ -72,11 +75,11 @@ public class StatusBar extends HBox implements DocumentObserver {
         macroLabel.setText(recording ? "Recording Macro..." : "");
     }
 
-    // === DocumentObserver implementation ===
+
 
     @Override
     public void onTextChanged(DocumentEvent event) {
-        // Text counts are updated via updateCounts() from MainView
+
     }
 
     @Override
@@ -86,12 +89,12 @@ public class StatusBar extends HBox implements DocumentObserver {
 
     @Override
     public void onBookmarkChanged(DocumentEvent event) {
-        // No status bar update needed for bookmarks
+
     }
 
     @Override
     public void onDocumentLoaded(DocumentEvent event) {
-        // Reset counts on document load
+
     }
 
     @Override

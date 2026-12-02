@@ -31,6 +31,7 @@ public class Document implements DocumentSubject {
 
     public void setText(String text) {
         this.content = new StringBuilder(text == null ? "" : text);
+        bookmarks.clear(); // закладки належать конкретному вмісту — новий вміст починає без них
         setModified(false);
         DocumentEvent event = new DocumentEvent.Builder(DocumentEvent.EventType.DOCUMENT_LOADED)
                 .text(text)

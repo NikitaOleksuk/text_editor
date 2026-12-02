@@ -1,5 +1,6 @@
 package com.editor.strategy;
 
+import com.editor.flyweight.StyleFactory;
 import org.fxmisc.richtext.model.StyleSpans;
 import org.fxmisc.richtext.model.StyleSpansBuilder;
 import java.util.Collection;
@@ -53,7 +54,9 @@ public class MarkdownSyntaxStrategy implements SyntaxHighlightStrategy {
 
             if (styleClass != null) {
                 spansBuilder.add(Collections.emptyList(), matcher.start() - lastKwEnd);
-                spansBuilder.add(Collections.singleton(styleClass), matcher.end() - matcher.start());
+                // Flyweight: спільний TextStyle з кешу StyleFactory
+                String css = StyleFactory.INSTANCE.getStyle(styleClass).getCssClass();
+                spansBuilder.add(Collections.singleton(css), matcher.end() - matcher.start());
                 lastKwEnd = matcher.end();
             }
         }

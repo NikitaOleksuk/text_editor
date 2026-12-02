@@ -8,6 +8,7 @@ import com.editor.model.Bookmark;
 import com.editor.model.Document;
 import com.editor.model.DocumentEvent;
 import com.editor.observer.DocumentObserver;
+import com.editor.service.BookmarkService;
 import com.editor.service.FileService;
 import com.editor.service.MacroService;
 import com.editor.service.SnippetService;
@@ -30,11 +31,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Головне вікно редактора.
- * Мова інтерфейсу: українська.
- * Підтримує вибір теми (темна / світла).
- */
+
 public class MainView extends BorderPane implements DocumentObserver {
 
     private final Stage stage;
@@ -45,6 +42,10 @@ public class MainView extends BorderPane implements DocumentObserver {
     private final SnippetService snippetService;
     private final MacroService macroService;
     private final DatabaseService dbService;
+    private final BookmarkService bookmarkService;
+
+
+    private static final int PAGE_SIZE = 40;
 
     private final CodeArea codeArea;
     private final StatusBar statusBar;
@@ -62,7 +63,7 @@ public class MainView extends BorderPane implements DocumentObserver {
     public MainView(Stage stage, Document documentModel, CommandHistory commandHistory,
                     FileService fileService, SyntaxService syntaxService,
                     SnippetService snippetService, MacroService macroService,
-                    DatabaseService dbService) {
+                    DatabaseService dbService, BookmarkService bookmarkService) {
         this.stage = stage;
         this.documentModel = documentModel;
         this.commandHistory = commandHistory;
@@ -71,13 +72,22 @@ public class MainView extends BorderPane implements DocumentObserver {
         this.snippetService = snippetService;
         this.macroService = macroService;
         this.dbService = dbService;
+        this.bookmarkService = bookmarkService;
+
+
+        isDarkTheme = !"light".equals(dbService.loadSetting("theme", "dark"));
+        try {
+            currentFontSize = Double.parseDouble(dbService.loadSetting("fontSize", "14"));
+        } catch (NumberFormatException ignored) {
+            currentFontSize = 14.0;
+        }
 
         codeArea = new CodeArea();
         codeArea.setParagraphGraphicFactory(LineNumberFactory.get(codeArea));
-        codeArea.setStyle("-fx-font-size: 14px;");
+        codeArea.setStyle("-fx-font-size: " + currentFontSize + "px;");
 
         statusBar = new StatusBar();
-        bookmarkPanel = new BookmarkPanel(documentModel, codeArea);
+        bookmarkPanel = new BookmarkPanel(documentModel, codeArea, commandHistory, bookmarkService);
         findReplaceBar = new FindReplaceBar(codeArea);
         findReplaceBar.setVisible(false);
         autocompletePopup = new AutocompletePopup(codeArea);
@@ -101,7 +111,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         updateStatusBar();
     }
 
-    // ─── CodeArea setup ───────────────────────────────────────────────────────
+
 
     private void setupCodeArea() {
         codeArea.multiPlainChanges()
@@ -195,12 +205,12 @@ public class MainView extends BorderPane implements DocumentObserver {
         }
     }
 
-    // ─── Menu bar ─────────────────────────────────────────────────────────────
+
 
     private MenuBar createMenuBar() {
         MenuBar menuBar = new MenuBar();
 
-        // === ФАЙЛ ===
+
         Menu fileMenu = new Menu("📁 Файл");
         MenuItem newFile  = mkItem("Новий файл",       "Ctrl+N", this::newFile);
         MenuItem openFile = mkItem("Відкрити...",       "Ctrl+O", this::openFile);
@@ -212,7 +222,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         });
         fileMenu.getItems().addAll(newFile, openFile, saveFile, saveAs, new SeparatorMenuItem(), exit);
 
-        // === ПРАВКА ===
+
         Menu editMenu = new Menu("✏ Правка");
         MenuItem undo  = mkItem("Скасувати",    "Ctrl+Z", () -> { commandHistory.undo(); syncCodeArea(); });
         MenuItem redo  = mkItem("Повторити",    "Ctrl+Y", () -> { commandHistory.redo(); syncCodeArea(); });
@@ -227,10 +237,10 @@ public class MainView extends BorderPane implements DocumentObserver {
         editMenu.getItems().addAll(undo, redo, new SeparatorMenuItem(),
                 cut, copy, paste, new SeparatorMenuItem(), selAll, find);
 
-        // === ВИГЛЯД ===
+
         Menu viewMenu = new Menu("👁 Вигляд");
 
-        // Вибір теми
+
         Menu themeMenu = new Menu("🎨 Тема");
         MenuItem darkTheme  = new MenuItem("🌙 Темна (Darcula)");
         MenuItem lightTheme = new MenuItem("☀ Світла");
@@ -238,7 +248,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         lightTheme.setOnAction(e -> applyTheme("light"));
         themeMenu.getItems().addAll(darkTheme, lightTheme);
 
-        // Вибір шрифту
+
         Menu fontMenu = new Menu("🔤 Розмір шрифту");
         int[] sizes = {10, 12, 14, 16, 18, 20, 24};
         for (int sz : sizes) {
@@ -270,7 +280,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         viewMenu.getItems().addAll(themeMenu, fontMenu, new SeparatorMenuItem(),
                 togglePanel, toggleNums, wordWrap, new SeparatorMenuItem(), zoomIn, zoomOut);
 
-        // === НАВІГАЦІЯ ===
+
         Menu navMenu = new Menu("🧭 Навігація");
         MenuItem goToLine    = mkItem("Перейти до рядка...", "Ctrl+G", () ->
                 GoToLineDialog.showAndWait(codeArea.getParagraphs().size()).ifPresent(line -> {
@@ -278,13 +288,23 @@ public class MainView extends BorderPane implements DocumentObserver {
                 }));
         MenuItem nextBm  = mkItem("Наступна закладка",      "F2",          () -> navigateBookmark(1));
         MenuItem prevBm  = mkItem("Попередня закладка",     "Shift+F2",    () -> navigateBookmark(-1));
-        MenuItem toggleBm = mkItem("Поставити/зняти закладку","Ctrl+F2",   () -> {
-            int line = codeArea.getCurrentParagraph();
-            documentModel.toggleBookmark(line);
-        });
-        navMenu.getItems().addAll(goToLine, new SeparatorMenuItem(), nextBm, prevBm, toggleBm);
+        MenuItem toggleBm = mkItem("Поставити/зняти закладку","Ctrl+F2",   this::toggleBookmarkAtCaret);
 
-        // === МАКРОСИ ===
+        MenuItem goToPage = mkItem("Перейти до сторінки...", "Ctrl+Shift+G", () -> {
+            int cur = codeArea.getCurrentParagraph() / PAGE_SIZE + 1;
+            GoToPageDialog.showAndWait(totalPages(), cur, PAGE_SIZE).ifPresent(this::goToPage);
+        });
+        MenuItem nextPage = new MenuItem("Наступна сторінка");
+        nextPage.setAccelerator(new KeyCodeCombination(KeyCode.PAGE_DOWN, KeyCombination.ALT_DOWN));
+        nextPage.setOnAction(e -> navigatePage(1));
+        MenuItem prevPage = new MenuItem("Попередня сторінка");
+        prevPage.setAccelerator(new KeyCodeCombination(KeyCode.PAGE_UP, KeyCombination.ALT_DOWN));
+        prevPage.setOnAction(e -> navigatePage(-1));
+
+        navMenu.getItems().addAll(goToLine, goToPage, nextPage, prevPage,
+                new SeparatorMenuItem(), nextBm, prevBm, toggleBm);
+
+
         Menu macroMenu = new Menu("⏺ Макроси");
 
         MenuItem startRec = mkItem("▶ Почати запис", "Ctrl+Shift+R", () -> {
@@ -314,7 +334,7 @@ public class MainView extends BorderPane implements DocumentObserver {
 
         macroMenu.getItems().addAll(startRec, stopRec, new SeparatorMenuItem(), execMacro, manageMacros);
 
-        // === КОДУВАННЯ ===
+
         Menu encMenu = new Menu("🔠 Кодування");
         for (String enc : new String[]{"UTF-8","UTF-16","ISO-8859-1","Windows-1251","KOI8-U","ASCII"}) {
             MenuItem ei = new MenuItem(enc);
@@ -327,7 +347,6 @@ public class MainView extends BorderPane implements DocumentObserver {
             encMenu.getItems().add(ei);
         }
 
-        // === ДОВІДКА ===
         Menu helpMenu = new Menu("❓ Довідка");
         MenuItem shortcuts = new MenuItem("Гарячі клавіші");
         shortcuts.setOnAction(e -> showShortcuts());
@@ -358,7 +377,6 @@ public class MainView extends BorderPane implements DocumentObserver {
         return menuBar;
     }
 
-    // ─── Toolbar ──────────────────────────────────────────────────────────────
 
     private ToolBar createToolBar() {
         ToolBar bar = new ToolBar();
@@ -369,9 +387,9 @@ public class MainView extends BorderPane implements DocumentObserver {
         Button btnUndo  = toolBtn("↩ Скасувати",() -> { commandHistory.undo(); syncCodeArea(); }, "Скасувати (Ctrl+Z)");
         Button btnRedo  = toolBtn("↪ Повторити",() -> { commandHistory.redo(); syncCodeArea(); }, "Повторити (Ctrl+Y)");
         Button btnFind  = toolBtn("🔍 Пошук",   () -> { findReplaceBar.setVisible(!findReplaceBar.isVisible()); if(findReplaceBar.isVisible())findReplaceBar.focusSearch(); }, "Пошук і заміна (Ctrl+F)");
-        Button btnBm    = toolBtn("📌 Закладка",() -> documentModel.toggleBookmark(codeArea.getCurrentParagraph()), "Поставити/зняти закладку (Ctrl+F2)");
+        Button btnBm    = toolBtn("📌 Закладка", this::toggleBookmarkAtCaret, "Поставити/зняти закладку (Ctrl+F2)");
 
-        // Вибір теми прямо у тулбарі
+
         Button btnTheme = toolBtn("🌙/☀ Тема",  () -> applyTheme(isDarkTheme ? "light" : "dark"), "Перемкнути тему");
 
         bar.getItems().addAll(btnNew, btnOpen, btnSave, new Separator(),
@@ -386,7 +404,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         return b;
     }
 
-    // ─── Helpers ──────────────────────────────────────────────────────────────
+
 
     private MenuItem mkItem(String text, String shortcut, Runnable action) {
         MenuItem item = new MenuItem(text);
@@ -399,7 +417,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         return item;
     }
 
-    // ─── Theme ────────────────────────────────────────────────────────────────
+
 
     private void applyTheme(String theme) {
         isDarkTheme = theme.equals("dark");
@@ -423,7 +441,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         codeArea.setStyle("-fx-font-size: " + currentFontSize + "px;");
     }
 
-    // ─── Макроси діалоги ──────────────────────────────────────────────────────
+
 
     private void showMacroDialog() {
         List<String> names = macroService.getMacroNames();
@@ -447,7 +465,7 @@ public class MainView extends BorderPane implements DocumentObserver {
             showInfo("Немає макросів", "Спочатку запишіть макрос:\nМакроси → ▶ Почати запис");
             return;
         }
-        // Простий діалог керування
+
         Dialog<ButtonType> dlg = new Dialog<>();
         dlg.setTitle("Керування макросами");
         dlg.setHeaderText("Список макросів:");
@@ -496,7 +514,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         dlg.showAndWait();
     }
 
-    // ─── Гарячі клавіші довідка ───────────────────────────────────────────────
+
 
     private void showShortcuts() {
         Alert a = new Alert(Alert.AlertType.INFORMATION);
@@ -518,6 +536,9 @@ public class MainView extends BorderPane implements DocumentObserver {
 
             🧭 Навігація:
               Ctrl+G        — Перейти до рядка
+              Ctrl+Shift+G  — Перейти до сторінки (40 рядків)
+              Alt+PageDown  — Наступна сторінка
+              Alt+PageUp    — Попередня сторінка
               Ctrl+F2       — Поставити/зняти закладку
               F2            — Наступна закладка
               Shift+F2      — Попередня закладка
@@ -534,7 +555,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         a.showAndWait();
     }
 
-    // ─── Sync, status ─────────────────────────────────────────────────────────
+
 
     private void syncCodeArea() {
         isProgrammaticChange = true;
@@ -548,14 +569,38 @@ public class MainView extends BorderPane implements DocumentObserver {
     private void updateStatusBar() {
         int line = codeArea.getCurrentParagraph();
         int col  = codeArea.getCaretColumn();
-        statusBar.updateCursor(line, col);
+
+        documentModel.notifyCursorMoved(line, col);
+        statusBar.updatePage(line / PAGE_SIZE + 1, totalPages());
         String text = codeArea.getText();
         int words = text.trim().isEmpty() ? 0 : text.trim().split("\\s+").length;
         statusBar.updateCounts(words, text.length());
         statusBar.updateModified(documentModel.isModified());
     }
 
-    // ─── Bookmark navigation ──────────────────────────────────────────────────
+
+
+    private void toggleBookmarkAtCaret() {
+
+        bookmarkService.toggleBookmark(documentModel, codeArea.getCurrentParagraph(), commandHistory);
+        codeArea.requestFocus();
+    }
+
+    private int totalPages() {
+        return Math.max(1, (codeArea.getParagraphs().size() + PAGE_SIZE - 1) / PAGE_SIZE);
+    }
+
+
+    private void goToPage(int page) {
+        int p = Math.max(0, Math.min(page, totalPages() - 1));
+        int line = Math.min(p * PAGE_SIZE, codeArea.getParagraphs().size() - 1);
+        jump(line);
+        codeArea.requestFocus();
+    }
+
+    private void navigatePage(int delta) {
+        goToPage(codeArea.getCurrentParagraph() / PAGE_SIZE + delta);
+    }
 
     private void navigateBookmark(int direction) {
         List<Integer> lines = documentModel.getBookmarks().stream()
@@ -581,10 +626,10 @@ public class MainView extends BorderPane implements DocumentObserver {
         codeArea.requestFollowCaret();
     }
 
-    // ─── File operations ──────────────────────────────────────────────────────
+
 
     private void newFile() {
-        // Якщо є незбережені зміни — питаємо
+
         if (documentModel.isModified() && !codeArea.getText().isEmpty()) {
             Alert a = new Alert(Alert.AlertType.CONFIRMATION,
                     "Зберегти поточний файл перед створенням нового?",
@@ -596,7 +641,7 @@ public class MainView extends BorderPane implements DocumentObserver {
             if (r.get() == ButtonType.YES) saveFile();
         }
 
-        // Вибір типу нового файлу
+
         ChoiceDialog<String> typeDlg = new ChoiceDialog<>("Java (.java)", List.of(
                 "Java (.java)", "Текстовий (.txt)", "Markdown (.md)", "Без назви"));
         typeDlg.setTitle("Новий файл");
@@ -715,7 +760,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         return true;
     }
 
-    // ─── Drag & Drop ──────────────────────────────────────────────────────────
+
 
     private void setupDragAndDrop() {
         codeArea.setOnDragOver(e -> {
@@ -745,7 +790,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         });
     }
 
-    // ─── Utils ────────────────────────────────────────────────────────────────
+
 
     private void showInfo(String title, String msg) {
         Alert a = new Alert(Alert.AlertType.INFORMATION, msg); a.setTitle(title); a.setHeaderText(null); a.showAndWait();
@@ -755,7 +800,7 @@ public class MainView extends BorderPane implements DocumentObserver {
         Alert a = new Alert(Alert.AlertType.ERROR, msg); a.setTitle(title); a.setHeaderText(null); a.showAndWait();
     }
 
-    // ─── DocumentObserver ─────────────────────────────────────────────────────
+
 
     @Override public void onTextChanged(DocumentEvent event) {}
     @Override public void onCursorMoved(int line, int column) {}

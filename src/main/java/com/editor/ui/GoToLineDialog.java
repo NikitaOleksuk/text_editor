@@ -4,9 +4,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.TextInputDialog;
 import java.util.Optional;
 
-/**
- * Dialog to navigate to a specific line.
- */
+
 public class GoToLineDialog {
 
     public static Optional<Integer> showAndWait(int maxLines) {
