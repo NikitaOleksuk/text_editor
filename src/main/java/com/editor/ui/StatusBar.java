@@ -1,7 +1,7 @@
 package com.editor.ui;
 
-import com.editor.observer.DocumentObserver;
-import com.editor.model.DocumentEvent;
+import com.editor.document.DocumentEvent;
+import com.editor.document.DocumentObserver;
 import javafx.scene.layout.HBox;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Priority;

@@ -1,11 +1,11 @@
 package com.editor.ui;
 
-import com.editor.command.CommandHistory;
-import com.editor.model.Bookmark;
-import com.editor.model.Document;
-import com.editor.model.DocumentEvent;
-import com.editor.observer.DocumentObserver;
-import com.editor.service.BookmarkService;
+import com.editor.bookmark.Bookmark;
+import com.editor.bookmark.BookmarkService;
+import com.editor.document.Document;
+import com.editor.document.DocumentEvent;
+import com.editor.document.DocumentObserver;
+import com.editor.editing.CommandHistory;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;

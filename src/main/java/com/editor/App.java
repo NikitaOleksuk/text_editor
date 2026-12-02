@@ -1,14 +1,14 @@
 package com.editor;
 
-import com.editor.command.CommandHistory;
-import com.editor.db.DatabaseService;
-import com.editor.model.Document;
-import com.editor.service.BookmarkService;
-import com.editor.service.EncodingService;
-import com.editor.service.FileService;
-import com.editor.service.MacroService;
-import com.editor.service.SnippetService;
-import com.editor.service.SyntaxService;
+import com.editor.bookmark.BookmarkService;
+import com.editor.document.Document;
+import com.editor.editing.CommandHistory;
+import com.editor.encoding.EncodingService;
+import com.editor.file.FileService;
+import com.editor.macro.MacroService;
+import com.editor.persistence.DatabaseService;
+import com.editor.snippet.SnippetService;
+import com.editor.syntax.SyntaxService;
 import com.editor.ui.MainView;
 import javafx.application.Application;
 import javafx.scene.Scene;
