@@ -71,7 +71,7 @@ public class JavaSyntaxStrategy implements SyntaxHighlightStrategy {
 
             if (styleClass != null) {
                 spansBuilder.add(Collections.emptyList(), matcher.start() - lastKwEnd);
-                // Flyweight: спільний TextStyle з кешу StyleFactory (а не новий об'єкт на токен)
+
                 String css = StyleFactory.INSTANCE.getStyle(styleClass).getCssClass();
                 spansBuilder.add(Collections.singleton(css), matcher.end() - matcher.start());
                 lastKwEnd = matcher.end();

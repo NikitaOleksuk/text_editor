@@ -47,19 +47,19 @@ test {
     useJUnitPlatform()
 }
 
-// === FAT JAR через Shadow ===
+
 shadowJar {
     archiveBaseName.set('TextEditorPro')
     archiveClassifier.set('')
     archiveVersion.set('1.0')
     manifest {
-        // ВАЖЛИВО: Launcher НЕ extends Application — обходить перевірку JavaFX modulepath
+
         attributes 'Main-Class': 'com.editor.Launcher'
     }
     mergeServiceFiles()
 }
 
-// === jpackage — нативний .exe інсталятор ===
+
 def jpackageExe = "${System.getProperty('java.home')}/bin/jpackage"
 def jpackageDir = layout.buildDirectory.dir('jpackage').get().asFile
 def shadowJarFile = layout.buildDirectory.file("libs/TextEditorPro-1.0.jar").get().asFile
@@ -85,7 +85,7 @@ tasks.register('jpackageTask') {
                 '--vendor',          'MyUniversity',
                 '--description',     'Advanced JavaFX Text Editor',
                 '--dest',            jpackageDir.absolutePath,
-                '--type',            'exe',           // або 'msi' для MSI
+                '--type',            'exe',
                 '--win-dir-chooser',
                 '--win-menu',
                 '--win-shortcut',
@@ -97,7 +97,7 @@ tasks.register('jpackageTask') {
     }
 }
 
-// === Runtime image (без інсталятора, просто папка) ===
+
 tasks.register('jpackagePortable') {
     group = 'distribution'
     description = 'Створює portable-версію (папка з exe + JRE)'
@@ -127,7 +127,7 @@ tasks.register('jpackagePortable') {
     }
 }
 
-// Налаштування кодування для компіляції
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }

@@ -10,13 +10,10 @@ import com.editor.model.Document;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Сервіс закладок (SOA). Усі зміни закладок проходять через Command + CommandHistory,
- * тому підтримують Undo/Redo так само, як редагування тексту.
- */
+
 public class BookmarkService {
 
-    /** Поставити закладку, якщо її немає, або зняти, якщо вона вже є. */
+
     public void toggleBookmark(Document doc, int line, CommandHistory history) {
         if (hasBookmark(doc, line)) {
             history.executeCommand(new RemoveBookmarkCommand(doc, line));
@@ -25,7 +22,7 @@ public class BookmarkService {
         }
     }
 
-    /** Додати закладку з назвою. Якщо на рядку вже є закладка — просто міняє її назву. */
+
     public void addBookmark(Document doc, int line, String label, CommandHistory history) {
         if (hasBookmark(doc, line)) {
             renameBookmark(doc, line, label, history);
@@ -40,7 +37,7 @@ public class BookmarkService {
         }
     }
 
-    /** Перейменування = видалити + додати, згруповано в одну команду (один Ctrl+Z). */
+
     public void renameBookmark(Document doc, int line, String newLabel, CommandHistory history) {
         if (!hasBookmark(doc, line)) return;
         MacroCommand rename = new MacroCommand("Перейменування закладки");
@@ -57,7 +54,7 @@ public class BookmarkService {
         return bookmark.getLineNumber();
     }
 
-    /** Очистити всі закладки однією командою (один Ctrl+Z поверне всі). */
+
     public void clearAllBookmarks(Document doc, CommandHistory history) {
         if (doc.getBookmarks().isEmpty()) return;
         MacroCommand clear = new MacroCommand("Очищення закладок");
