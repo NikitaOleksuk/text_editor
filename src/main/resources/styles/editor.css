@@ -1,0 +1,83 @@
+/* ===== ТЕМА: ТЕМНА (IntelliJ Darcula) ===== */
+.root {
+    -fx-background-color: #2B2B2B;
+    -fx-font-family: 'Consolas', 'Courier New', monospace;
+    -fx-font-size: 14px;
+    -fx-text-fill: #A9B7C6;
+}
+
+.menu-bar { -fx-background-color: #3C3F41; }
+.menu-bar .menu { -fx-text-fill: #BBBBBB; }
+.menu-bar .menu:hover, .menu-bar .menu:focused, .menu-bar .menu:showing {
+    -fx-background-color: #4C5052; -fx-text-fill: white;
+}
+.context-menu { -fx-background-color: #3C3F41; -fx-border-color: #555; }
+.menu-item:focused { -fx-background-color: #2F65CA; }
+.menu-item .label { -fx-text-fill: #BBBBBB; }
+.menu-item:focused .label { -fx-text-fill: white; }
+
+.tool-bar { -fx-background-color: #3C3F41; -fx-border-color: transparent transparent #242627 transparent; -fx-border-width: 1px; -fx-padding: 4 8; -fx-spacing: 4; }
+.tool-bar .button { -fx-background-color: #4C5052; -fx-text-fill: #BBBBBB; -fx-border-color: #555; -fx-border-radius: 3; -fx-padding: 4 10; }
+.tool-bar .button:hover { -fx-background-color: #5C6062; -fx-text-fill: white; }
+.tool-bar .button:pressed { -fx-background-color: #2F65CA; }
+
+.split-pane { -fx-background-color: #2B2B2B; }
+.split-pane-divider { -fx-background-color: #3C3F41; -fx-padding: 0 1; }
+
+.code-area { -fx-background-color: #2B2B2B; -fx-text-fill: #A9B7C6; }
+.code-area .caret { -fx-stroke: #BBBBBB; }
+.code-area .selection { -fx-fill: #214283; }
+
+.paragraph-box .lineno {
+    -fx-text-fill: #606366; -fx-background-color: #313335;
+    -fx-padding: 0 8 0 5; -fx-font-size: 12px;
+}
+.paragraph-box { -fx-background-color: transparent; }
+
+.bookmark-line {
+    -fx-border-color: transparent transparent transparent #FFEB3B;
+    -fx-border-width: 0 0 0 3px;
+    -fx-background-color: rgba(255,235,59,0.08);
+}
+
+.keyword   { -fx-fill: #CC7832; -fx-font-weight: bold; }
+.string    { -fx-fill: #6A8759; }
+.comment   { -fx-fill: #808080; -fx-font-style: italic; }
+.annotation{ -fx-fill: #BBB529; }
+.number    { -fx-fill: #6897BB; }
+.type      { -fx-fill: #A9B7C6; }
+.bracket   { -fx-fill: #A9B7C6; }
+.semicolon { -fx-fill: #CC7832; }
+.paren     { -fx-fill: #A9B7C6; }
+.method    { -fx-fill: #FFC66D; }
+.md-heading{ -fx-fill: #FFC66D; -fx-font-weight: bold; }
+.md-bold   { -fx-fill: #A9B7C6; -fx-font-weight: bold; }
+.md-italic { -fx-fill: #A9B7C6; -fx-font-style: italic; }
+.md-code   { -fx-fill: #6A8759; }
+.md-link   { -fx-fill: #6897BB; }
+.md-list   { -fx-fill: #CC7832; }
+
+.status-bar { -fx-background-color: #3C3F41; -fx-border-color: #242627 transparent transparent transparent; -fx-border-width: 1px; -fx-padding: 3 10; }
+.status-bar .label { -fx-text-fill: #BBBBBB; -fx-font-size: 12px; }
+
+.bookmark-panel-title { -fx-text-fill: #BBBBBB; -fx-font-weight: bold; -fx-font-size: 12px; }
+.bookmark-panel { -fx-background-color: #313335; }
+.list-view { -fx-background-color: #313335; -fx-border-color: transparent; }
+.list-cell { -fx-text-fill: #A9B7C6; -fx-background-color: transparent; -fx-padding: 4 8; }
+.list-cell:filled:selected { -fx-background-color: #2F65CA; -fx-text-fill: white; }
+.list-cell:filled:hover    { -fx-background-color: #3A3D3F; }
+
+.autocomplete-popup { -fx-background-color: #3C3F41; -fx-border-color: #555; -fx-border-width: 1px; -fx-effect: dropshadow(three-pass-box,rgba(0,0,0,0.5),10,0,0,5); }
+.autocomplete-popup .list-cell { -fx-text-fill: #A9B7C6; -fx-padding: 4 8; -fx-font-size: 13px; }
+.autocomplete-popup .list-cell:filled:selected, .autocomplete-popup .list-cell:filled:hover { -fx-background-color: #2F65CA; -fx-text-fill: white; }
+
+.dialog-pane { -fx-background-color: #3C3F41; }
+.dialog-pane .label { -fx-text-fill: #BBBBBB; }
+.dialog-pane .button { -fx-background-color: #4C5052; -fx-text-fill: #BBBBBB; }
+.dialog-pane .button:hover { -fx-background-color: #2F65CA; -fx-text-fill: white; }
+.text-field { -fx-background-color: #45494A; -fx-text-fill: #A9B7C6; -fx-border-color: #555; -fx-border-radius: 3; -fx-padding: 4 6; }
+.text-field:focused { -fx-border-color: #2F65CA; }
+.check-box .text { -fx-text-fill: #BBBBBB; }
+.scroll-bar { -fx-background-color: #3C3F41; }
+.scroll-bar .thumb { -fx-background-color: #5C5F61; -fx-background-radius: 4; }
+.scroll-bar .thumb:hover { -fx-background-color: #7C7F81; }
